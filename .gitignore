@@ -1,6 +1,7 @@
 /target/
 /tools/vault-builder/target/
 /plugins/*/target/
+/sdk/*/target/
 /public/
 *.key
 .vault-work/

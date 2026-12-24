@@ -7,13 +7,20 @@ Canonical, Ed25519-signed plugin registry and GitHub Pages CDN for [Singularity]
 - **Catalog JSON**: `https://hijacked-studio.github.io/Singularity-Plugins/index.json`
 - **Contract**: `vault-index@1` over `singularity:plugin@0.3.0`
 
-## Starter Official Plugins
+## Official Plugins
+
+Singularity ships zero built-in plugins in production binaries; all official plugins are distributed and updated through this Vault.
 
 | Plugin ID | Runtime | Permissions | Description |
 | :--- | :--- | :--- | :--- |
-| `com.singularity.pomodoro` | Rust WASM | `hud.panel` (Low) | Focus timer canvas widget and floating HUD pill using v0.3 timers |
-| `com.singularity.sticky-formatter` | QuickJS | `board.read` (Low), `board.write` (Medium) | Whitespace cleanup, Title Case, checklist conversion, and sticky splitting |
-| `com.singularity.color-palette` | QuickJS | `hud.panel` (Low), `board.write` (Medium) | Presets and HSL harmony generator placing native `ColorSwatch` elements |
+| `com.singularity.calculator` | Rust WASM | *(none)* | Zero-permission Tier-1 calculator canvas element with reactive number ports |
+| `com.singularity.llm-chat` | Rust WASM | `hud.panel`, `board.read`, `board.write`, `storage.kv`, `net.http`, `net.local`, `secrets.inject` | Floating HUD LLM chat with streaming SSE, blind API keys, and 1-Undo Mindmap synthesis |
+| `com.singularity.markdown-vault` | Rust WASM | `hud.panel`, `board.read`, `board.write`, `storage.kv`, `cloud.files` | Obsidian-style Live Preview Markdown vault HUD synced via Google Drive |
+| `com.singularity.live-chart` | Rust WASM | `board.read`, `board.write`, `canvas.tool`, `mcp.tools` | Reactive chart widget, draw tool, `.series`/`.mmd` importers, CSV exporter, GitHub unfurler, and `plot_series` MCP tool |
+| `com.singularity.shader-canvas` | Rust WASM | `board.write`, `render.pixel_surface`, `render.wgsl_shader` | Procedural RGBA8 pixel canvas and animated `naga`-validated WGSL shader |
+| `com.singularity.pomodoro` | Rust WASM | `hud.panel` | Focus timer canvas widget and floating HUD pill using v0.3 timers |
+| `com.singularity.sticky-formatter` | QuickJS | `board.read`, `board.write` | Whitespace cleanup, Title Case, checklist conversion, and sticky splitting |
+| `com.singularity.color-palette` | QuickJS | `hud.panel`, `board.write` | Presets and HSL harmony generator placing native `ColorSwatch` elements |
 
 ## Repository Structure
 

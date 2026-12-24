@@ -1,0 +1,26 @@
+id = "com.singularity.live-chart"
+name = "Live Chart"
+tagline = "Reactive charts, draw tool, .series/.mmd importers, CSV export & MCP tool."
+description = "Reactive bar/line chart widget with connector ports, interactive draw_chart canvas tool, .series and Mermaid importers, board CSV exporter, GitHub URL unfurler, and dynamic plot_series MCP tool."
+license = "MIT"
+trust_tier = "official"
+featured = true
+categories = ["charts", "tools", "import_export"]
+tags = ["chart", "data", "csv", "mermaid", "mcp", "tool"]
+icon = "registry/icons/com.singularity.live-chart.svg"
+repository = "https://github.com/hijacked-studio/Singularity-Plugins"
+homepage = "https://github.com/hijacked-studio/Singularity-Plugins"
+
+[author]
+name = "Hijacked Studio"
+github = "hijacked-studio"
+
+[[releases]]
+version = "1.0.0"
+published_at_unix = 1798149600
+changelog = "Initial official Vault release (moved from built-in)."
+source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
+source_commit = "1eb59a893c8e3cc007a4ce7badcabb3d5d8eb063"
+source_subdir = "plugins/live-chart"
+build_kind = "rust_wasm"
+platforms = ["desktop", "web", "android"]

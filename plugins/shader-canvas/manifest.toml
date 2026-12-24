@@ -1,0 +1,70 @@
+id = "com.singularity.shader-canvas"
+name = "Shader Canvas"
+version = "1.0.0"
+description = "Tier-2 procedural pixel surface (dirty sub-rect uploads) and Tier-3 naga-validated animated WGSL shader."
+
+[api_version]
+major = 0
+minor = 3
+patch = 0
+
+[[capabilities]]
+capability = "board_write"
+
+[[capabilities]]
+capability = "render_pixel_surface"
+max_width = 512
+max_height = 512
+
+[[capabilities]]
+capability = "render_wgsl_shader"
+max_fps = 30
+
+[[elements]]
+element_type = "pixel_canvas"
+label = "Pixel Canvas"
+default_size = [300.0, 320.0]
+min_size = [180.0, 200.0]
+rotatable = true
+aspect_locked_by_default = false
+connectable = true
+ui_icon = "sparkles"
+default_subtitle = "Plasma • P1"
+default_searchable_text = "Pixel Canvas Plasma"
+schema_version = 1
+
+[elements.default_state]
+brush_gen = 0
+brush_x = 128
+brush_y = 128
+mode = 0
+palette = 0
+
+[[elements]]
+element_type = "shader_canvas"
+label = "Shader Canvas"
+icon_asset = "shader.svg"
+default_size = [300.0, 320.0]
+min_size = [180.0, 200.0]
+rotatable = true
+aspect_locked_by_default = false
+connectable = true
+ui_icon = "chart"
+default_subtitle = "30 FPS • P1 • 1.0x"
+default_searchable_text = "Shader Canvas WGSL"
+schema_version = 1
+
+[elements.default_state]
+palette = 0
+playing = true
+speed = 1.0
+
+[[actions]]
+action_id = "next_palette"
+label = "Cycle Palette"
+surfaces = ["element_toolbar", "context_menu"]
+target = "own_elements"
+element_types = ["pixel_canvas", "shader_canvas"]
+icon_asset = "shader.svg"
+ui_icon = "sparkles"
+destructive = false

@@ -1,0 +1,26 @@
+id = "com.singularity.llm-chat"
+name = "AI Chat"
+tagline = "Floating HUD LLM chat with streaming SSE and 1-Undo Mindmap synthesis."
+description = "Multi-provider LLM chat HUD supporting OpenAI, Anthropic, Gemini, and local Ollama with blind OS-vaulted API key injection, live model discovery, canvas selection context, and 1-Undo Mindmap synthesis."
+license = "MIT"
+trust_tier = "official"
+featured = true
+categories = ["ai", "hud_panels"]
+tags = ["ai", "llm", "chat", "openai", "anthropic", "gemini", "ollama"]
+icon = "registry/icons/com.singularity.llm-chat.svg"
+repository = "https://github.com/hijacked-studio/Singularity-Plugins"
+homepage = "https://github.com/hijacked-studio/Singularity-Plugins"
+
+[author]
+name = "Hijacked Studio"
+github = "hijacked-studio"
+
+[[releases]]
+version = "1.0.0"
+published_at_unix = 1798149600
+changelog = "Initial official Vault release (moved from built-in)."
+source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
+source_commit = "1eb59a893c8e3cc007a4ce7badcabb3d5d8eb063"
+source_subdir = "plugins/llm-chat"
+build_kind = "rust_wasm"
+platforms = ["desktop", "web", "android"]
