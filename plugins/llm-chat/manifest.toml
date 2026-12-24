@@ -1,0 +1,77 @@
+id = "com.singularity.llm-chat"
+name = "AI Chat"
+version = "1.0.0"
+description = "Floating HUD LLM chat with streaming SSE, blind API keys, and 1-Undo Mindmap synthesis."
+
+[api_version]
+major = 0
+minor = 3
+patch = 0
+
+[[capabilities]]
+capability = "hud_panel"
+max_panels = 1
+default_shortcut = "Ctrl+Shift+A"
+
+[[capabilities]]
+capability = "board_read"
+scope = "selection"
+
+[[capabilities]]
+capability = "board_write"
+
+[[capabilities]]
+capability = "storage_kv"
+quota_bytes = 16777216
+
+[[capabilities]]
+capability = "net_http"
+allowed_domains = [
+    "api.openai.com",
+    "api.anthropic.com",
+    "generativelanguage.googleapis.com",
+]
+
+[[capabilities]]
+capability = "net_local"
+loopback_ports = [11434]
+
+[[capabilities]]
+capability = "secrets_inject"
+
+[[capabilities.bindings]]
+slot_id = "openai_key"
+domain = "api.openai.com"
+header_name = "Authorization"
+header_prefix = "Bearer "
+
+[[capabilities.bindings]]
+slot_id = "anthropic_key"
+domain = "api.anthropic.com"
+header_name = "x-api-key"
+header_prefix = ""
+
+[[capabilities.bindings]]
+slot_id = "gemini_key"
+domain = "generativelanguage.googleapis.com"
+header_name = "x-goog-api-key"
+header_prefix = ""
+
+[[hud_panels]]
+panel_id = "chat"
+title = "AI Chat"
+default_shortcut = "Ctrl+Shift+A"
+default_size = [440.0, 580.0]
+ui_icon = "sparkles"
+
+[[actions]]
+action_id = "ask_selection"
+label = "Ask AI"
+surfaces = ["element_toolbar", "context_menu", "command_palette"]
+target = "selection"
+ui_icon = "sparkles"
+destructive = false
+
+[world_subscriptions]
+selection = true
+board_switched = true

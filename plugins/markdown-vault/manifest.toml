@@ -1,0 +1,46 @@
+id = "com.singularity.markdown-vault"
+name = "Notes"
+version = "1.0.0"
+description = "Obsidian-style Live Preview Markdown vault HUD synced via Google Drive."
+
+[api_version]
+major = 0
+minor = 3
+patch = 0
+
+[[capabilities]]
+capability = "hud_panel"
+max_panels = 1
+default_shortcut = "Ctrl+Shift+M"
+
+[[capabilities]]
+capability = "board_read"
+scope = "selection"
+
+[[capabilities]]
+capability = "board_write"
+
+[[capabilities]]
+capability = "storage_kv"
+quota_bytes = 16777216
+
+[[capabilities]]
+capability = "cloud_files"
+quota_bytes = 67108864
+allowed_extensions = ["md", "markdown"]
+
+[[hud_panels]]
+panel_id = "vault"
+title = "Notes"
+icon_asset = "notes.svg"
+default_shortcut = "Ctrl+Shift+M"
+default_size = [680.0, 540.0]
+ui_icon = "notes"
+
+[[actions]]
+action_id = "new_daily_note"
+label = "Open Daily Note"
+surfaces = ["command_palette"]
+target = "any"
+ui_icon = "calendar"
+destructive = false

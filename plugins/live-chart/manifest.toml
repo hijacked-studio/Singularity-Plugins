@@ -1,0 +1,130 @@
+id = "com.singularity.live-chart"
+name = "Live Chart"
+version = "1.0.0"
+description = "Reactive chart widget with custom draw tool, .series/.mmd importers, CSV exporter, GitHub URL unfurler, and plot_series MCP tool."
+
+[api_version]
+major = 0
+minor = 3
+patch = 0
+
+[[capabilities]]
+capability = "board_read"
+scope = "current_board"
+
+[[capabilities]]
+capability = "board_write"
+
+[[capabilities]]
+capability = "canvas_tool"
+tool_ids = ["draw_chart"]
+
+[[capabilities]]
+capability = "mcp_tools"
+tool_ids = ["plot_series"]
+
+[[elements]]
+element_type = "chart"
+label = "Live Chart"
+default_size = [320.0, 220.0]
+min_size = [240.0, 180.0]
+rotatable = false
+aspect_locked_by_default = false
+connectable = true
+ui_icon = "chart"
+default_subtitle = "No data yet"
+default_searchable_text = "Live Chart"
+schema_version = 1
+
+[elements.default_state]
+mode = "bars"
+title = "Live Chart"
+values = []
+
+[[elements.ports]]
+name = "value"
+direction = "input"
+value_kind = "number"
+label = "Value"
+
+[[elements.ports]]
+name = "latest"
+direction = "output"
+value_kind = "number"
+label = "Latest"
+
+[[canvas_tools]]
+tool_id = "draw_chart"
+label = "Draw Live Chart"
+ui_icon = "tool"
+cursor = "Crosshair"
+
+[[importers]]
+importer_id = "series_importer"
+label = "Import Chart Series"
+extensions = ["series", "chart"]
+mime_types = ["text/plain"]
+
+[[importers]]
+importer_id = "mermaid_importer"
+label = "Import Mermaid Flowchart"
+extensions = ["mmd", "mermaid"]
+mime_types = ["text/plain"]
+
+[[exporters]]
+exporter_id = "board_csv"
+label = "Board Elements CSV"
+extension = "csv"
+mime_type = "text/csv"
+
+[[url_unfurlers]]
+unfurler_id = "github_card"
+label = "GitHub Repository Card"
+domains = ["github.com"]
+
+[[mcp_tools]]
+tool_id = "plot_series"
+description = "Creates a populated Live Chart canvas element and returns summary statistics (count, min, max, mean, latest)."
+read_only = false
+destructive = false
+
+[mcp_tools.input_schema]
+type = "object"
+required = ["title", "values"]
+
+[mcp_tools.input_schema.properties.title]
+type = "string"
+minLength = 1
+maxLength = 80
+description = "Chart header title."
+
+[mcp_tools.input_schema.properties.values]
+type = "array"
+minItems = 1
+maxItems = 16
+description = "Numeric data points to plot (1..=16 finite values)."
+
+[mcp_tools.input_schema.properties.values.items]
+type = "number"
+
+[mcp_tools.input_schema.properties.mode]
+type = "string"
+enum = ["bars", "line"]
+description = "Chart rendering mode (default 'bars')."
+
+[mcp_tools.input_schema.properties.x]
+type = "number"
+description = "Optional world X origin."
+
+[mcp_tools.input_schema.properties.y]
+type = "number"
+description = "Optional world Y origin."
+
+[[actions]]
+action_id = "clear_series"
+label = "Clear Chart Data"
+surfaces = ["context_menu", "command_palette"]
+target = "own_elements"
+element_types = ["chart"]
+ui_icon = "trash"
+destructive = true
