@@ -1,0 +1,26 @@
+id = "com.singularity.markdown-vault"
+name = "Notes"
+tagline = "Obsidian-style Live Preview Markdown vault HUD synced via Google Drive."
+description = "Full-featured Markdown notes vault HUD backed by Singularity's 120 FPS virtualized RichTextEditor, scoped Google Drive cloud.files sync, clickable wikilinks, daily notes, and 1-Undo canvas note pinning."
+license = "MIT"
+trust_tier = "official"
+featured = true
+categories = ["notes", "hud_panels"]
+tags = ["notes", "markdown", "obsidian", "wiki", "drive"]
+icon = "registry/icons/com.singularity.markdown-vault.svg"
+repository = "https://github.com/hijacked-studio/Singularity-Plugins"
+homepage = "https://github.com/hijacked-studio/Singularity-Plugins"
+
+[author]
+name = "Hijacked Studio"
+github = "hijacked-studio"
+
+[[releases]]
+version = "1.0.0"
+published_at_unix = 1798149600
+changelog = "Initial official Vault release (moved from built-in)."
+source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
+source_commit = "1eb59a893c8e3cc007a4ce7badcabb3d5d8eb063"
+source_subdir = "plugins/markdown-vault"
+build_kind = "rust_wasm"
+platforms = ["desktop", "web", "android"]

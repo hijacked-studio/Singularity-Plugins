@@ -45,7 +45,7 @@ jobs:
               echo "::error file=$f::$f has $lines lines (max 400)"
               bad=1
             fi
-          done < <(find tools plugins -name '*.rs' -not -path '*/target/*')
+          done < <(find tools plugins sdk -name '*.rs' -not -path '*/target/*')
           exit "$bad"
 
       - name: Format, lint & test vault-builder
@@ -56,14 +56,29 @@ jobs:
           RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
           cargo test
 
-      - name: Format, lint & test pomodoro plugin
-        working-directory: plugins/pomodoro
+      - name: Format, lint & test Rust SDK
+        working-directory: sdk/rust
         run: |
           cargo fmt --check
           cargo clippy --all-targets -- -D warnings
           cargo clippy --target wasm32-unknown-unknown --release -- -D warnings
           RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
           cargo test
+
+      - name: Format, lint & test official Rust plugins
+        run: |
+          set -euo pipefail
+          for p in pomodoro calculator llm-chat markdown-vault live-chart shader-canvas; do
+            echo "=== Checking plugins/$p ==="
+            (
+              cd "plugins/$p"
+              cargo fmt --check
+              cargo clippy --all-targets -- -D warnings
+              cargo clippy --target wasm32-unknown-unknown --release -- -D warnings
+              RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+              cargo test
+            )
+          done
 
       - name: Build vault-builder (release)
         run: cargo build --manifest-path tools/vault-builder/Cargo.toml --release
