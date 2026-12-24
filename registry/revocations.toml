@@ -1,0 +1,11 @@
+# Singularity Official Plugin Vault — Emergency Revocations
+# Add a [[revoked]] entry to warn or block compromised plugin versions.
+#
+# [[revoked]]
+# plugin_id = "com.example.old-plugin"
+# version = "0.9.0" # exact semver or "*" for all versions
+# severity = "block" # "warning" | "block"
+# reason = "Critical security issue fixed in 0.9.1."
+# revoked_at_unix = 1798128000
+
+revoked = []

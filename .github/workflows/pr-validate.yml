@@ -1,0 +1,71 @@
+name: PR Validate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "registry/**"
+      - "plugins/**"
+      - "tools/**"
+      - ".github/workflows/**"
+
+# Strictly secretless workflow: never mount VAULT_ED25519_PRIVATE_KEY on PR runs.
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  pr-validate:
+    name: pr-validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust toolchain with wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+
+      - name: Cache Cargo registry and vault-builder target
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/vault-builder
+
+      - name: Test & lint vault-builder
+        working-directory: tools/vault-builder
+        run: |
+          cargo test
+          cargo clippy --all-targets -- -D warnings
+
+      - name: Validate registry schemas, keys, revocations, and SVG icons
+        run: |
+          tools/vault-builder/target/debug/vault-builder validate --registry registry
+
+      - name: Build pinned releases & generate capability audit report
+        run: |
+          cargo build --manifest-path tools/vault-builder/Cargo.toml --release
+          tools/vault-builder/target/release/vault-builder pr-audit \
+            --registry registry \
+            --out-markdown audit.md \
+            --work-dir .vault-work/pr-audit
+
+      - name: Post or update sticky PR audit comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- singularity-vault-pr-audit -->';
+            const body = marker + '\n' + fs.readFileSync('audit.md', 'utf8');
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.rest.issues.listComments({ owner, repo, issue_number });
+            const existing = comments.data.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }

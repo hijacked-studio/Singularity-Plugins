@@ -1,0 +1,40 @@
+id = "com.singularity.pomodoro"
+name = "Pomodoro Timer"
+version = "1.0.0"
+description = "Zero-network Rust WASM focus timer with canvas card and floating HUD panel using v0.3 host timers."
+
+[api_version]
+major = 0
+minor = 3
+patch = 0
+
+[[capabilities]]
+capability = "hud_panel"
+max_panels = 1
+
+[[elements]]
+element_type = "pomodoro"
+label = "Pomodoro Timer"
+default_size = [240.0, 156.0]
+min_size = [180.0, 128.0]
+ui_icon = "calendar"
+default_subtitle = "Focus · 25:00"
+default_searchable_text = "Pomodoro Timer Focus 25:00"
+
+[elements.default_state]
+mode = "focus"
+remaining_sec = 1500
+running = false
+sessions = 0
+
+[[hud_panels]]
+panel_id = "main"
+title = "Pomodoro Timer"
+default_size = [320.0, 320.0]
+ui_icon = "calendar"
+
+[[actions]]
+action_id = "open_pomodoro"
+label = "Open Pomodoro Timer"
+surfaces = ["command_palette"]
+ui_icon = "calendar"

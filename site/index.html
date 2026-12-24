@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Singularity Official Plugin Vault</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1117;
+      --card: #171a23;
+      --well: #12141c;
+      --border: #2a2f3d;
+      --text: #eef1f7;
+      --muted: #98a2b3;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 40px 20px 20px;
+    }
+    h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); margin: 0 0 18px; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .pill {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .controls {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 20px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    input[type="search"] {
+      flex: 1 1 240px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 9px 12px;
+      font-size: 14px;
+    }
+    .chip {
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chip.active { background: var(--accent); color: #08121a; border-color: var(--accent); font-weight: 600; }
+    main {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 20px 48px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-top { display: flex; gap: 12px; align-items: center; }
+    .icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: var(--well);
+      border: 1px solid var(--border);
+      padding: 6px;
+      flex-shrink: 0;
+    }
+    .card h2 { margin: 0; font-size: 16px; }
+    .id { font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; }
+    .tagline { font-size: 13px; color: #d0d5dd; margin: 0; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badge {
+      font-size: 11px;
+      border-radius: 6px;
+      padding: 2px 7px;
+      border: 1px solid var(--border);
+      background: var(--well);
+      color: var(--muted);
+    }
+    .badge.official { color: var(--accent); border-color: #164e63; }
+    .badge.low { color: var(--ok); }
+    .badge.medium { color: var(--warn); }
+    .badge.high { color: var(--bad); }
+    .footer {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .empty { color: var(--muted); grid-column: 1 / -1; text-align: center; padding: 36px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Singularity Official Plugin Vault</h1>
+    <p class="sub">Ed25519-signed plugins for Singularity Desktop, Web, and Android. Browse and install directly inside Singularity via <strong>Settings → Plugins → Browse Plugin Vault</strong>, the Plugins drawer, or <strong>Ctrl+K</strong>.</p>
+    <div class="meta" id="vault-meta">
+      <span class="pill">Loading signed catalog…</span>
+    </div>
+  </header>
+  <div class="controls">
+    <input id="search" type="search" placeholder="Search plugins, tags, or IDs…" />
+    <div id="cats" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+  </div>
+  <main id="grid"></main>
+  <script>
+    (async () => {
+      const metaEl = document.getElementById('vault-meta');
+      const gridEl = document.getElementById('grid');
+      const catsEl = document.getElementById('cats');
+      const searchEl = document.getElementById('search');
+      let plugins = [];
+      let activeCat = 'all';
+
+      const fmtDate = (unix) => new Date(unix * 1000).toISOString().slice(0, 10);
+      const fmtBytes = (b) => b < 1024 ? b + ' B' : (b / 1024).toFixed(1) + ' KiB';
+
+      function esc(s) {
+        return String(s || '').replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+      }
+
+      function render() {
+        const q = searchEl.value.trim().toLowerCase();
+        const filtered = plugins.filter((p) => {
+          if (activeCat !== 'all' && !(p.categories || []).includes(activeCat)) return false;
+          if (!q) return true;
+          const hay = [p.id, p.name, p.tagline, ...(p.tags || [])].join(' ').toLowerCase();
+          return hay.includes(q);
+        });
+        if (!filtered.length) {
+          gridEl.innerHTML = '<div class="empty">No matching plugins found.</div>';
+          return;
+        }
+        gridEl.innerHTML = filtered.map((p) => {
+          const rel = p.releases[p.releases.length - 1];
+          const caps = (rel.capabilities || []).map((c) =>
+            `<span class="badge ${esc(c.risk.toLowerCase())}">${esc(c.key)} (${esc(c.risk)})</span>`
+          ).join('');
+          const icon = p.icon_path ? `<img class="icon" src="${esc(p.icon_path)}" alt="" />` : '';
+          return `<article class="card">
+            <div class="card-top">
+              ${icon}
+              <div>
+                <h2>${esc(p.name)}</h2>
+                <div class="id">${esc(p.id)} · v${esc(rel.version)}</div>
+              </div>
+            </div>
+            <p class="tagline">${esc(p.tagline)}</p>
+            <div class="badges">
+              <span class="badge official">${p.trust_tier === 'official' ? 'Official' : 'Verified'}</span>
+              <span class="badge">${p.surfaces && p.surfaces.script_based ? 'QuickJS' : 'Rust WASM'}</span>
+              ${caps || '<span class="badge low">Zero permissions</span>'}
+            </div>
+            <div class="footer">
+              <span>${fmtBytes(rel.archive_bytes)} · API ${rel.api_version.major}.${rel.api_version.minor}.${rel.api_version.patch}</span>
+              <a href="${esc(rel.archive_path)}" download>Download .splugin</a>
+            </div>
+          </article>`;
+        }).join('');
+      }
+
+      try {
+        const [sigRes, idxRes] = await Promise.all([
+          fetch('./index.sig.json', { cache: 'no-cache' }),
+          fetch('./index.json', { cache: 'no-cache' }),
+        ]);
+        const sig = await sigRes.json();
+        const idx = await idxRes.json();
+        plugins = idx.plugins || [];
+        metaEl.innerHTML = `
+          <span class="pill">seq ${esc(sig.sequence)}</span>
+          <span class="pill">key_id ${esc(sig.key_id)}</span>
+          <span class="pill">expires ${fmtDate(sig.expires_at_unix)}</span>
+          <span class="pill">${plugins.length} plugin(s)</span>
+          <a class="pill" href="./index.sig.json">index.sig.json</a>
+          <a class="pill" href="./index.json">index.json</a>
+        `;
+        const catSet = new Set(['all']);
+        plugins.forEach((p) => (p.categories || []).forEach((c) => catSet.add(c)));
+        catsEl.innerHTML = [...catSet].map((c) =>
+          `<button class="chip ${c === activeCat ? 'active' : ''}" data-cat="${esc(c)}">${esc(c.replace(/_/g, ' '))}</button>`
+        ).join('');
+        catsEl.addEventListener('click', (ev) => {
+          const btn = ev.target.closest('button[data-cat]');
+          if (!btn) return;
+          activeCat = btn.dataset.cat;
+          catsEl.querySelectorAll('.chip').forEach((b) => b.classList.toggle('active', b === btn));
+          render();
+        });
+        searchEl.addEventListener('input', render);
+        render();
+      } catch (err) {
+        metaEl.innerHTML = '<span class="pill">Failed loading catalog</span>';
+        gridEl.innerHTML = `<div class="empty">${esc(err)}</div>`;
+      }
+    })();
+  </script>
+</body>
+</html>
