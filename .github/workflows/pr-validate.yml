@@ -28,18 +28,42 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
-          components: clippy
+          components: clippy, rustfmt
 
       - name: Cache Cargo registry and vault-builder target
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: "tools/vault-builder -> target"
 
-      - name: Test & lint vault-builder
+      - name: Enforce max 400 lines per Rust file
+        run: |
+          set -euo pipefail
+          bad=0
+          while IFS= read -r f; do
+            lines=$(wc -l < "$f")
+            if [ "$lines" -gt 400 ]; then
+              echo "::error file=$f::$f has $lines lines (max 400)"
+              bad=1
+            fi
+          done < <(find tools plugins -name '*.rs' -not -path '*/target/*')
+          exit "$bad"
+
+      - name: Format, lint & test vault-builder
         working-directory: tools/vault-builder
         run: |
-          cargo test
+          cargo fmt --check
           cargo clippy --all-targets -- -D warnings
+          RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+          cargo test
+
+      - name: Format, lint & test pomodoro plugin
+        working-directory: plugins/pomodoro
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo clippy --target wasm32-unknown-unknown --release -- -D warnings
+          RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+          cargo test
 
       - name: Build vault-builder (release)
         run: cargo build --manifest-path tools/vault-builder/Cargo.toml --release

@@ -11,14 +11,14 @@ use crate::schema::{
 };
 
 #[derive(Debug, Clone)]
-pub struct LoadedRegistry {
-    pub keys: KeysFile,
-    pub revocations: RevocationsFile,
-    pub plugins: Vec<PluginRegistryFile>,
+pub(crate) struct LoadedRegistry {
+    pub(crate) keys: KeysFile,
+    pub(crate) revocations: RevocationsFile,
+    pub(crate) plugins: Vec<PluginRegistryFile>,
 }
 
 impl LoadedRegistry {
-    pub fn trusted_public_keys_hex(&self) -> Vec<String> {
+    pub(crate) fn trusted_public_keys_hex(&self) -> Vec<String> {
         self.keys
             .keys
             .iter()
@@ -28,10 +28,9 @@ impl LoadedRegistry {
     }
 }
 
-pub fn load_and_validate_registry(registry_dir: &Path) -> Result<LoadedRegistry, String> {
+pub(crate) fn load_and_validate_registry(registry_dir: &Path) -> Result<LoadedRegistry, String> {
     let keys_path = registry_dir.join("keys.toml");
-    let keys_raw =
-        fs::read_to_string(&keys_path).map_err(|e| format!("read keys.toml: {e}"))?;
+    let keys_raw = fs::read_to_string(&keys_path).map_err(|e| format!("read keys.toml: {e}"))?;
     let keys: KeysFile = toml::from_str(&keys_raw).map_err(|e| format!("parse keys.toml: {e}"))?;
     validate_keys(&keys)?;
 
@@ -59,8 +58,8 @@ pub fn load_and_validate_registry(registry_dir: &Path) -> Result<LoadedRegistry,
             .collect();
         files.sort();
         for path in files {
-            let raw = fs::read_to_string(&path)
-                .map_err(|e| format!("read '{}': {e}", path.display()))?;
+            let raw =
+                fs::read_to_string(&path).map_err(|e| format!("read '{}': {e}", path.display()))?;
             let entry: PluginRegistryFile =
                 toml::from_str(&raw).map_err(|e| format!("parse '{}': {e}", path.display()))?;
             let expected_stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
@@ -145,14 +144,24 @@ fn validate_plugin_entry(entry: &PluginRegistryFile, registry_dir: &Path) -> Res
     validate_identifier(&entry.id, MAX_PLUGIN_ID_BYTES)?;
     validate_non_empty_bounded(&entry.name, 128, "plugin.name")?;
     validate_non_empty_bounded(&entry.tagline, 200, "plugin.tagline")?;
-    validate_non_empty_bounded(&entry.description, MAX_VAULT_TEXT_FIELD_BYTES, "plugin.description")?;
+    validate_non_empty_bounded(
+        &entry.description,
+        MAX_VAULT_TEXT_FIELD_BYTES,
+        "plugin.description",
+    )?;
     validate_non_empty_bounded(&entry.license, 64, "plugin.license")?;
     validate_non_empty_bounded(&entry.author.name, 128, "author.name")?;
     if entry.categories.len() > MAX_VAULT_CATEGORIES {
-        return Err(format!("plugin '{}' exceeds {MAX_VAULT_CATEGORIES} categories", entry.id));
+        return Err(format!(
+            "plugin '{}' exceeds {MAX_VAULT_CATEGORIES} categories",
+            entry.id
+        ));
     }
     if entry.tags.len() > MAX_VAULT_TAGS {
-        return Err(format!("plugin '{}' exceeds {MAX_VAULT_TAGS} tags", entry.id));
+        return Err(format!(
+            "plugin '{}' exceeds {MAX_VAULT_TAGS} tags",
+            entry.id
+        ));
     }
     for tag in &entry.tags {
         validate_non_empty_bounded(tag, 40, "plugin.tag")?;
@@ -166,13 +175,19 @@ fn validate_plugin_entry(entry: &PluginRegistryFile, registry_dir: &Path) -> Res
     if let Some(icon_ref) = entry.icon.as_deref() {
         let expected = format!("registry/icons/{}.svg", entry.id);
         if icon_ref != expected {
-            return Err(format!("plugin '{}' icon must equal '{expected}'", entry.id));
+            return Err(format!(
+                "plugin '{}' icon must equal '{expected}'",
+                entry.id
+            ));
         }
         let full = registry_dir.join("icons").join(format!("{}.svg", entry.id));
-        let bytes = fs::read(&full)
-            .map_err(|e| format!("read icon '{}': {e}", full.display()))?;
+        let bytes = fs::read(&full).map_err(|e| format!("read icon '{}': {e}", full.display()))?;
         validate_svg_icon(&bytes, &expected)?;
     }
+    validate_release_entries(entry)
+}
+
+fn validate_release_entries(entry: &PluginRegistryFile) -> Result<(), String> {
     if entry.releases.is_empty() || entry.releases.len() > MAX_VAULT_RELEASES_PER_PLUGIN {
         return Err(format!(
             "plugin '{}' release count must be 1..={MAX_VAULT_RELEASES_PER_PLUGIN}",
@@ -182,37 +197,52 @@ fn validate_plugin_entry(entry: &PluginRegistryFile, registry_dir: &Path) -> Res
     let mut seen_vers = BTreeSet::new();
     for rel in &entry.releases {
         if !is_valid_semver(&rel.version) {
-            return Err(format!("invalid semver '{}' for '{}'", rel.version, entry.id));
+            return Err(format!(
+                "invalid semver '{}' for '{}'",
+                rel.version, entry.id
+            ));
         }
         if !seen_vers.insert(rel.version.as_str()) {
-            return Err(format!("duplicate version '{}' for '{}'", rel.version, entry.id));
+            return Err(format!(
+                "duplicate version '{}' for '{}'",
+                rel.version, entry.id
+            ));
         }
         if rel.changelog.len() > MAX_VAULT_CHANGELOG_BYTES {
-            return Err(format!("changelog exceeds {MAX_VAULT_CHANGELOG_BYTES} bytes"));
+            return Err(format!(
+                "changelog exceeds {MAX_VAULT_CHANGELOG_BYTES} bytes"
+            ));
         }
         validate_https_url(&rel.source_repo)?;
         validate_lower_hex(&rel.source_commit, 40, "release.source_commit")?;
         validate_safe_subdir(&rel.source_subdir)?;
         if rel.platforms.is_empty() {
-            return Err(format!("release '{}@{}' must list platforms", entry.id, rel.version));
+            return Err(format!(
+                "release '{}@{}' must list platforms",
+                entry.id, rel.version
+            ));
         }
     }
     Ok(())
 }
 
-pub fn validate_svg_icon(bytes: &[u8], label: &str) -> Result<(), String> {
+pub(crate) fn validate_svg_icon(bytes: &[u8], label: &str) -> Result<(), String> {
     if bytes.is_empty() || bytes.len() > MAX_VAULT_ICON_BYTES {
-        return Err(format!("SVG icon '{label}' size must be 1..={MAX_VAULT_ICON_BYTES} bytes"));
+        return Err(format!(
+            "SVG icon '{label}' size must be 1..={MAX_VAULT_ICON_BYTES} bytes"
+        ));
     }
-    let text = std::str::from_utf8(bytes)
-        .map_err(|_| format!("SVG icon '{label}' is not valid UTF-8"))?;
+    let text =
+        std::str::from_utf8(bytes).map_err(|_| format!("SVG icon '{label}' is not valid UTF-8"))?;
     let lower = text.to_ascii_lowercase();
     if !lower.contains("<svg") {
         return Err(format!("SVG icon '{label}' missing <svg root"));
     }
     for banned in ["<script", "<foreignobject", "javascript:", "<!entity"] {
         if lower.contains(banned) {
-            return Err(format!("SVG icon '{label}' contains banned token '{banned}'"));
+            return Err(format!(
+                "SVG icon '{label}' contains banned token '{banned}'"
+            ));
         }
     }
     let bytes_l = lower.as_bytes();
@@ -224,21 +254,25 @@ pub fn validate_svg_icon(bytes: &[u8], label: &str) -> Result<(), String> {
             && bytes_l[i + 2].is_ascii_alphabetic()
         {
             let mut j = i + 2;
+            // BOUNDED: j increments by 1 up to bytes_l.len()
             while j < bytes_l.len() && bytes_l[j].is_ascii_alphabetic() {
                 j += 1;
             }
+            // BOUNDED: j increments by 1 up to bytes_l.len()
             while j < bytes_l.len() && matches!(bytes_l[j], b' ' | b'\t') {
                 j += 1;
             }
             if bytes_l.get(j) == Some(&b'=') {
-                return Err(format!("SVG icon '{label}' contains inline event handler attribute"));
+                return Err(format!(
+                    "SVG icon '{label}' contains inline event handler attribute"
+                ));
             }
         }
     }
     Ok(())
 }
 
-pub fn validate_identifier(raw: &str, max_bytes: usize) -> Result<(), String> {
+pub(crate) fn validate_identifier(raw: &str, max_bytes: usize) -> Result<(), String> {
     if raw.is_empty() || raw.len() > max_bytes || raw.contains("..") {
         return Err(format!("invalid identifier '{raw}'"));
     }
@@ -251,7 +285,7 @@ pub fn validate_identifier(raw: &str, max_bytes: usize) -> Result<(), String> {
     Ok(())
 }
 
-pub fn validate_https_url(url: &str) -> Result<(), String> {
+pub(crate) fn validate_https_url(url: &str) -> Result<(), String> {
     if url.is_empty() || url.len() > 512 || url.chars().any(|c| c.is_control() || c.is_whitespace())
     {
         return Err(format!("invalid URL '{url}'"));
@@ -266,27 +300,35 @@ pub fn validate_https_url(url: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn validate_safe_subdir(sub: &str) -> Result<(), String> {
+pub(crate) fn validate_safe_subdir(sub: &str) -> Result<(), String> {
     if sub.is_empty() {
         return Ok(());
     }
     if sub.starts_with('/')
         || sub.contains('\\')
         || sub.contains(':')
-        || sub.split('/').any(|s| s.is_empty() || s == "." || s == "..")
+        || sub
+            .split('/')
+            .any(|s| s.is_empty() || s == "." || s == "..")
     {
         return Err(format!("invalid source_subdir '{sub}'"));
     }
     Ok(())
 }
 
-pub fn validate_lower_hex(value: &str, expected_len: usize, label: &str) -> Result<(), String> {
+pub(crate) fn validate_lower_hex(
+    value: &str,
+    expected_len: usize,
+    label: &str,
+) -> Result<(), String> {
     let ok = value.len() == expected_len
         && value
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
     if !ok {
-        return Err(format!("{label} must be {expected_len} lowercase hex chars"));
+        return Err(format!(
+            "{label} must be {expected_len} lowercase hex chars"
+        ));
     }
     Ok(())
 }
@@ -298,11 +340,11 @@ fn validate_non_empty_bounded(value: &str, max_bytes: usize, label: &str) -> Res
     Ok(())
 }
 
-pub fn is_valid_semver(raw: &str) -> bool {
+pub(crate) fn is_valid_semver(raw: &str) -> bool {
     parse_semver(raw).is_some()
 }
 
-pub fn compare_semver(a: &str, b: &str) -> Option<Ordering> {
+pub(crate) fn compare_semver(a: &str, b: &str) -> Option<Ordering> {
     let pa = parse_semver(a)?;
     let pb = parse_semver(b)?;
     let ord = (pa.major, pa.minor, pa.patch).cmp(&(pb.major, pb.minor, pb.patch));
@@ -340,7 +382,9 @@ fn parse_semver(raw: &str) -> Option<ParsedSemver<'_>> {
         return None;
     }
     if let Some(p) = pre
-        && !p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+        && !p
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
     {
         return None;
     }

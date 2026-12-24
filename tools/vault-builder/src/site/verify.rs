@@ -1,0 +1,147 @@
+use std::fmt::Write as _;
+use std::fs;
+use std::path::Path;
+
+use super::checkout::{checkout_source, remove_dir_if_exists};
+use crate::crypto::{sha256_hex, verify_vault_index_signature};
+use crate::schema::{KeysFile, MAX_VAULT_INDEX_BYTES, VaultIndex, VaultPluginEntry};
+use crate::splugin::{build_and_pack_plugin, inspect_and_verify_splugin};
+use crate::validate::{load_and_validate_registry, validate_svg_icon};
+
+pub(crate) fn verify_site(
+    site_dir: &Path,
+    keys_path: &Path,
+    min_sequence: u64,
+) -> Result<String, String> {
+    let keys_raw = fs::read_to_string(keys_path).map_err(|e| format!("read keys.toml: {e}"))?;
+    let keys: KeysFile = toml::from_str(&keys_raw).map_err(|e| format!("parse keys.toml: {e}"))?;
+    let trusted: Vec<String> = keys
+        .keys
+        .iter()
+        .filter(|k| matches!(k.status.as_str(), "active" | "standby"))
+        .map(|k| k.public_key.to_ascii_lowercase())
+        .collect();
+
+    let sig_raw = fs::read(site_dir.join("index.sig.json"))
+        .map_err(|e| format!("read index.sig.json: {e}"))?;
+    let env = verify_vault_index_signature(&sig_raw, &trusted, min_sequence)?;
+
+    let index_raw =
+        fs::read(site_dir.join("index.json")).map_err(|e| format!("read index.json: {e}"))?;
+    if index_raw.len() > MAX_VAULT_INDEX_BYTES {
+        return Err("index.json exceeds 2 MiB".to_owned());
+    }
+    let actual_sha = sha256_hex(&index_raw);
+    if !actual_sha.eq_ignore_ascii_case(&env.index_sha256) {
+        return Err(format!(
+            "index.json SHA-256 mismatch (expected {}, actual {actual_sha})",
+            env.index_sha256
+        ));
+    }
+    let index: VaultIndex =
+        serde_json::from_slice(&index_raw).map_err(|e| format!("parse index.json: {e}"))?;
+    if index.sequence != env.sequence {
+        return Err("index.json sequence mismatch".to_owned());
+    }
+    let mut pkg_count = 0usize;
+    for plugin in &index.plugins {
+        pkg_count += verify_plugin_packages(site_dir, plugin, &trusted)?;
+    }
+    Ok(format!(
+        "Verified Vault seq={} key_id={} plugins={} packages={}",
+        env.sequence,
+        env.key_id,
+        index.plugins.len(),
+        pkg_count
+    ))
+}
+
+fn verify_plugin_packages(
+    site_dir: &Path,
+    plugin: &VaultPluginEntry,
+    trusted: &[String],
+) -> Result<usize, String> {
+    if let Some(icon_rel) = plugin.icon_path.as_deref() {
+        let icon_bytes = fs::read(site_dir.join(icon_rel))
+            .map_err(|e| format!("read icon '{icon_rel}': {e}"))?;
+        validate_svg_icon(&icon_bytes, icon_rel)?;
+    }
+    let mut count = 0usize;
+    for rel in &plugin.releases {
+        let bytes = fs::read(site_dir.join(&rel.archive_path))
+            .map_err(|e| format!("read '{}': {e}", rel.archive_path))?;
+        if bytes.len() as u64 != rel.archive_bytes {
+            return Err(format!("archive_bytes mismatch for '{}'", rel.archive_path));
+        }
+        let info = inspect_and_verify_splugin(&bytes, trusted)?;
+        if !info.signer_trusted {
+            return Err(format!("untrusted signature on '{}'", rel.archive_path));
+        }
+        if info.archive_sha256_hex != rel.archive_sha256
+            || info.package_digest_hex != rel.package_digest
+            || info.signer_key_id.as_deref() != Some(rel.signer_key_id.as_str())
+            || info.manifest.id != plugin.id
+            || info.manifest.version != rel.version
+        {
+            return Err(format!("metadata mismatch on '{}'", rel.archive_path));
+        }
+        count += 1;
+    }
+    Ok(count)
+}
+
+pub(crate) fn pr_audit(
+    registry_dir: &Path,
+    out_md: &Path,
+    work_dir: &Path,
+) -> Result<String, String> {
+    let reg = load_and_validate_registry(registry_dir)?;
+    let repo_root = registry_dir.parent().unwrap_or(registry_dir);
+    remove_dir_if_exists(work_dir)?;
+    fs::create_dir_all(work_dir).map_err(|e| format!("create work dir: {e}"))?;
+    let mut md = String::from("## Singularity Plugin Vault — PR Validation Audit\n\n");
+    md.push_str("| Plugin | Version | API | Size | SHA-256 | Capabilities |\n");
+    md.push_str("| :--- | :--- | :--- | ---: | :--- | :--- |\n");
+    for entry in &reg.plugins {
+        for rel in &entry.releases {
+            let src = checkout_source(repo_root, rel, work_dir)?;
+            let (manifest, archive) = build_and_pack_plugin(&src, rel.build_kind, None)?;
+            if manifest.id != entry.id || manifest.version != rel.version {
+                return Err(format!(
+                    "manifest mismatch: expected {}@{}, got {}@{}",
+                    entry.id, rel.version, manifest.id, manifest.version
+                ));
+            }
+            let sha = sha256_hex(&archive);
+            let sha_short = sha.get(..16).unwrap_or(&sha);
+            let caps = if manifest.capabilities.is_empty() {
+                "None (zero permissions)".to_owned()
+            } else {
+                manifest
+                    .capabilities
+                    .iter()
+                    .map(|c| format!("`{}` ({})", c.canonical_key(), c.risk_label()))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            let _ = writeln!(
+                md,
+                "| `{}` | `{}` | `{}.{}.{}` | {} B | `{sha_short}` | {caps} |",
+                entry.id,
+                rel.version,
+                manifest.api_version.major,
+                manifest.api_version.minor,
+                manifest.api_version.patch,
+                archive.len(),
+            );
+        }
+    }
+    remove_dir_if_exists(work_dir)?;
+    if let Some(parent) = out_md.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent).map_err(|e| format!("create audit parent: {e}"))?;
+    }
+    fs::write(out_md, md).map_err(|e| format!("write audit markdown: {e}"))?;
+    Ok(format!("PR audit passed ({} plugins)", reg.plugins.len()))
+}

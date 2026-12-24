@@ -54,6 +54,7 @@ fn usage() -> &'static str {
 fn cmd_validate(args: &[String]) -> Result<String, String> {
     let mut registry = PathBuf::from("registry");
     let mut i = 0;
+    // BOUNDED: i increments by at least 1 each iteration up to args.len()
     while i < args.len() {
         if args[i] == "--registry" {
             registry = PathBuf::from(take(args, &mut i, "--registry")?);
@@ -75,13 +76,16 @@ fn cmd_build_plugin(args: &[String]) -> Result<String, String> {
     let (mut src, mut out, mut kind_s) = (None, None, None);
     let (mut key_env, mut key_file) = (None, None);
     let mut i = 0;
+    // BOUNDED: i increments by at least 1 each iteration up to args.len()
     while i < args.len() {
         match args[i].as_str() {
             "--source-dir" => src = Some(PathBuf::from(take(args, &mut i, "--source-dir")?)),
             "--out" => out = Some(PathBuf::from(take(args, &mut i, "--out")?)),
             "--build-kind" => kind_s = Some(take(args, &mut i, "--build-kind")?),
             "--sign-key-env" => key_env = Some(take(args, &mut i, "--sign-key-env")?),
-            "--sign-key-file" => key_file = Some(PathBuf::from(take(args, &mut i, "--sign-key-file")?)),
+            "--sign-key-file" => {
+                key_file = Some(PathBuf::from(take(args, &mut i, "--sign-key-file")?));
+            }
             other => return Err(format!("unknown flag '{other}'")),
         }
         i += 1;
@@ -101,7 +105,13 @@ fn cmd_build_plugin(args: &[String]) -> Result<String, String> {
         fs::create_dir_all(p).map_err(|e| format!("create out parent: {e}"))?;
     }
     fs::write(&out, &bytes).map_err(|e| format!("write '{}': {e}", out.display()))?;
-    Ok(format!("Built {}@{} -> {} ({} B)", manifest.id, manifest.version, out.display(), bytes.len()))
+    Ok(format!(
+        "Built {}@{} -> {} ({} B)",
+        manifest.id,
+        manifest.version,
+        out.display(),
+        bytes.len()
+    ))
 }
 
 fn cmd_build_site(args: &[String]) -> Result<String, String> {
@@ -115,6 +125,7 @@ fn cmd_build_site(args: &[String]) -> Result<String, String> {
     let mut site_dir = None;
     let mut allow_unsigned = false;
     let mut i = 0;
+    // BOUNDED: i increments by at least 1 each iteration up to args.len()
     while i < args.len() {
         match args[i].as_str() {
             "--registry" => registry = PathBuf::from(take(args, &mut i, "--registry")?),
@@ -125,10 +136,16 @@ fn cmd_build_site(args: &[String]) -> Result<String, String> {
                     .map_err(|_| "invalid --prev-sequence".to_owned())?;
             }
             "--existing-packages-dir" => {
-                existing = Some(PathBuf::from(take(args, &mut i, "--existing-packages-dir")?));
+                existing = Some(PathBuf::from(take(
+                    args,
+                    &mut i,
+                    "--existing-packages-dir",
+                )?));
             }
             "--sign-key-env" => key_env = Some(take(args, &mut i, "--sign-key-env")?),
-            "--sign-key-file" => key_file = Some(PathBuf::from(take(args, &mut i, "--sign-key-file")?)),
+            "--sign-key-file" => {
+                key_file = Some(PathBuf::from(take(args, &mut i, "--sign-key-file")?));
+            }
             "--ttl-days" => {
                 ttl_days = take(args, &mut i, "--ttl-days")?
                     .parse::<u64>()
@@ -151,7 +168,10 @@ fn cmd_build_site(args: &[String]) -> Result<String, String> {
         site_dir,
         allow_unsigned_dry_run: allow_unsigned,
     })?;
-    Ok(format!("Built Vault site sequence={seq} in {}", out.display()))
+    Ok(format!(
+        "Built Vault site sequence={seq} in {}",
+        out.display()
+    ))
 }
 
 fn cmd_verify_site(args: &[String]) -> Result<String, String> {
@@ -159,6 +179,7 @@ fn cmd_verify_site(args: &[String]) -> Result<String, String> {
     let mut keys = PathBuf::from("registry/keys.toml");
     let mut min_seq = 0u64;
     let mut i = 0;
+    // BOUNDED: i increments by at least 1 each iteration up to args.len()
     while i < args.len() {
         match args[i].as_str() {
             "--site" => site = PathBuf::from(take(args, &mut i, "--site")?),
@@ -180,6 +201,7 @@ fn cmd_pr_audit(args: &[String]) -> Result<String, String> {
     let mut out_md = PathBuf::from("audit.md");
     let mut work_dir = PathBuf::from(".vault-work/pr-audit");
     let mut i = 0;
+    // BOUNDED: i increments by at least 1 each iteration up to args.len()
     while i < args.len() {
         match args[i].as_str() {
             "--registry" => registry = PathBuf::from(take(args, &mut i, "--registry")?),
