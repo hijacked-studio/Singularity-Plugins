@@ -45,7 +45,8 @@ patch = 0
     assets.insert("plugin.js".to_owned(), b"definePlugin({});".to_vec());
 
     let archive = pack_zip(manifest, &[], &assets, Some(&sk_bytes)).expect("pack signed");
-    let info = inspect_and_verify_splugin(&archive, std::slice::from_ref(&pk_hex)).expect("verify signed");
+    let info =
+        inspect_and_verify_splugin(&archive, std::slice::from_ref(&pk_hex)).expect("verify signed");
     assert!(info.signer_trusted);
     assert_eq!(
         info.signer_key_id.as_deref(),
@@ -55,8 +56,6 @@ patch = 0
     let untrusted = inspect_and_verify_splugin(&archive, &[]).expect("verify self-signed");
     assert!(!untrusted.signer_trusted);
 
-    let mut tampered = assets;
-    tampered.insert("plugin.js".to_owned(), b"definePlugin({x:1});".to_vec());
     let env = sign_vault_index(b"{}", 2, 100, 200, &sk_bytes).expect("sign index");
     let sig_raw = serde_json::to_vec(&env).expect("encode sig");
     assert!(verify_vault_index_signature(&sig_raw, std::slice::from_ref(&pk_hex), 2).is_ok());
@@ -66,16 +65,12 @@ patch = 0
     bad_sig_env.sequence = 9;
     let bad_raw = serde_json::to_vec(&bad_sig_env).expect("encode bad sig");
     assert!(verify_vault_index_signature(&bad_raw, &[pk_hex], 0).is_err());
-    let _ = tampered;
 }
 
 #[test]
 fn empty_registry_build_and_verify_site_roundtrip() {
-    let dir = std::env::temp_dir().join(format!(
-        "singularity-vb-test-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = tempfile::TempDir::new().expect("tempdir");
+    let dir = tmp.path();
     let reg_dir = dir.join("registry");
     let out_dir = dir.join("public");
     std::fs::create_dir_all(reg_dir.join("plugins")).expect("mkdir plugins");
@@ -103,7 +98,6 @@ fn empty_registry_build_and_verify_site_roundtrip() {
     let msg = crate::site::verify_site(&out_dir, &reg_dir.join("keys.toml"), 1)
         .expect("verify empty site");
     assert!(msg.contains("seq=1"));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

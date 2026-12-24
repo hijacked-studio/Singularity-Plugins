@@ -18,7 +18,7 @@ use crate::schema::{
 
 const WASM_MAGIC: &[u8; 4] = b"\0asm";
 
-pub fn build_and_pack_plugin(
+pub(crate) fn build_and_pack_plugin(
     source_dir: &Path,
     build_kind: BuildKind,
     signing_key: Option<&[u8; 32]>,
@@ -51,7 +51,9 @@ pub fn build_and_pack_plugin(
                 .get(entry)
                 .ok_or_else(|| format!("missing script_entry asset 'assets/{entry}'"))?;
             if std::str::from_utf8(src).is_err() || src.len() > MAX_ASSET_BYTES {
-                return Err(format!("script_entry 'assets/{entry}' must be valid UTF-8 <= {MAX_ASSET_BYTES} B"));
+                return Err(format!(
+                    "script_entry 'assets/{entry}' must be valid UTF-8 <= {MAX_ASSET_BYTES} B"
+                ));
             }
             Vec::new()
         }
@@ -81,8 +83,8 @@ fn build_rust_wasm(dir: &Path) -> Result<Vec<u8>, String> {
         return Err(format!("cargo wasm32 build failed for '{}'", dir.display()));
     }
     let wasm_path = find_built_wasm(dir, &cargo_toml)?;
-    let bytes = fs::read(&wasm_path)
-        .map_err(|e| format!("read wasm '{}': {e}", wasm_path.display()))?;
+    let bytes =
+        fs::read(&wasm_path).map_err(|e| format!("read wasm '{}': {e}", wasm_path.display()))?;
     if bytes.len() > MAX_WASM_BYTES || !bytes.starts_with(WASM_MAGIC) {
         return Err("built plugin.wasm must start with \\0asm and be <= 8 MiB".to_owned());
     }
@@ -156,7 +158,7 @@ fn walk_assets(root: &Path, cur: &Path, out: &mut BTreeMap<String, Vec<u8>>) -> 
     Ok(())
 }
 
-pub fn pack_zip(
+pub(crate) fn pack_zip(
     manifest_raw: &[u8],
     wasm_bytes: &[u8],
     assets: &BTreeMap<String, Vec<u8>>,
@@ -189,7 +191,10 @@ pub fn pack_zip(
     }
     let out = cursor.into_inner();
     if out.len() > MAX_ARCHIVE_BYTES {
-        return Err(format!("archive size {} exceeds {MAX_ARCHIVE_BYTES}", out.len()));
+        return Err(format!(
+            "archive size {} exceeds {MAX_ARCHIVE_BYTES}",
+            out.len()
+        ));
     }
     Ok(out)
 }
@@ -208,17 +213,24 @@ fn write_entry(
         .map_err(|e| format!("zip write '{name}': {e}"))
 }
 
-pub fn inspect_and_verify_splugin(
-    raw_bytes: &[u8],
-    trusted_keys_hex: &[String],
-) -> Result<VerifiedPackageInfo, String> {
+struct ExtractedArchive {
+    manifest_raw: Vec<u8>,
+    wasm_bytes: Vec<u8>,
+    sig_bytes: Option<Vec<u8>>,
+    assets: BTreeMap<String, Vec<u8>>,
+}
+
+fn extract_archive_entries(raw_bytes: &[u8]) -> Result<ExtractedArchive, String> {
     if raw_bytes.len() > MAX_ARCHIVE_BYTES {
         return Err(format!("archive exceeds {MAX_ARCHIVE_BYTES} bytes"));
     }
     let mut zip = ZipArchive::new(Cursor::new(raw_bytes))
         .map_err(|e| format!("malformed zip archive: {e}"))?;
     if zip.len() > MAX_ARCHIVE_ENTRIES {
-        return Err(format!("archive entry count {} exceeds {MAX_ARCHIVE_ENTRIES}", zip.len()));
+        return Err(format!(
+            "archive entry count {} exceeds {MAX_ARCHIVE_ENTRIES}",
+            zip.len()
+        ));
     }
     let mut seen = BTreeSet::new();
     let mut manifest_raw: Option<Vec<u8>> = None;
@@ -228,7 +240,9 @@ pub fn inspect_and_verify_splugin(
     let mut total = 0usize;
 
     for idx in 0..zip.len() {
-        let entry = zip.by_index(idx).map_err(|e| format!("zip entry {idx}: {e}"))?;
+        let entry = zip
+            .by_index(idx)
+            .map_err(|e| format!("zip entry {idx}: {e}"))?;
         if entry.is_dir() {
             continue;
         }
@@ -262,21 +276,35 @@ pub fn inspect_and_verify_splugin(
             assets.insert(rel.to_owned(), buf);
         }
     }
+    Ok(ExtractedArchive {
+        manifest_raw: manifest_raw.ok_or_else(|| "missing manifest.toml".to_owned())?,
+        wasm_bytes: wasm_bytes.unwrap_or_default(),
+        sig_bytes,
+        assets,
+    })
+}
 
-    let manifest_raw = manifest_raw.ok_or_else(|| "missing manifest.toml".to_owned())?;
-    let manifest_str =
-        std::str::from_utf8(&manifest_raw).map_err(|_| "manifest.toml is not UTF-8".to_owned())?;
+pub(crate) fn inspect_and_verify_splugin(
+    raw_bytes: &[u8],
+    trusted_keys_hex: &[String],
+) -> Result<VerifiedPackageInfo, String> {
+    let extracted = extract_archive_entries(raw_bytes)?;
+    let manifest_str = std::str::from_utf8(&extracted.manifest_raw)
+        .map_err(|_| "manifest.toml is not UTF-8".to_owned())?;
     let manifest: PluginManifest =
         toml::from_str(manifest_str).map_err(|e| format!("invalid manifest.toml: {e}"))?;
-    let wasm = wasm_bytes.unwrap_or_default();
-    if !wasm.is_empty() && !wasm.starts_with(WASM_MAGIC) {
+    if !extracted.wasm_bytes.is_empty() && !extracted.wasm_bytes.starts_with(WASM_MAGIC) {
         return Err("plugin.wasm missing \\0asm header".to_owned());
     }
-    if wasm.is_empty() && manifest.script_entry.is_none() {
+    if extracted.wasm_bytes.is_empty() && manifest.script_entry.is_none() {
         return Err("archive missing plugin.wasm and script_entry".to_owned());
     }
-    let digest = compute_package_digest(&manifest_raw, &wasm, &assets);
-    let (signer_key_id, signer_trusted) = match sig_bytes.as_deref() {
+    let digest = compute_package_digest(
+        &extracted.manifest_raw,
+        &extracted.wasm_bytes,
+        &extracted.assets,
+    );
+    let (signer_key_id, signer_trusted) = match extracted.sig_bytes.as_deref() {
         Some(raw) => match verify_signature_entry(raw, &digest, trusted_keys_hex)? {
             SigStatus::Verified { key_id, trusted } => (Some(key_id), trusted),
         },
@@ -292,7 +320,7 @@ pub fn inspect_and_verify_splugin(
     })
 }
 
-pub fn extract_surface_flags(m: &PluginManifest) -> VaultSurfaceFlags {
+pub(crate) fn extract_surface_flags(m: &PluginManifest) -> VaultSurfaceFlags {
     VaultSurfaceFlags {
         elements: m.elements.len() as u16,
         hud_panels: m.hud_panels.len() as u16,
@@ -306,7 +334,7 @@ pub fn extract_surface_flags(m: &PluginManifest) -> VaultSurfaceFlags {
     }
 }
 
-pub fn extract_capability_previews(m: &PluginManifest) -> Vec<VaultCapabilityPreview> {
+pub(crate) fn extract_capability_previews(m: &PluginManifest) -> Vec<VaultCapabilityPreview> {
     m.capabilities
         .iter()
         .take(MAX_VAULT_CAPABILITY_PREVIEWS)
@@ -318,7 +346,7 @@ pub fn extract_capability_previews(m: &PluginManifest) -> Vec<VaultCapabilityPre
         .collect()
 }
 
-pub fn validate_archive_entry_name(name: &str) -> Result<(), String> {
+pub(crate) fn validate_archive_entry_name(name: &str) -> Result<(), String> {
     if name.is_empty()
         || name.starts_with('/')
         || name.contains('\\')

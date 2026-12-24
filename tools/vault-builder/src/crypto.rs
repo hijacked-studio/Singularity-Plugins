@@ -12,28 +12,26 @@ use crate::schema::{
     VaultIndexSignature,
 };
 
-pub const DIGEST_DOMAIN: &[u8] = b"singularity-splugin-v1\0";
-pub const SIG_DOMAIN: &[u8] = b"singularity-splugin-sig-v1\0";
-pub const VAULT_SIG_DOMAIN: &[u8] = b"singularity-vault-index-v1\0";
-pub const VAULT_SIG_PAYLOAD_BYTES: usize = 87;
+pub(crate) const VAULT_SIG_DOMAIN: &[u8] = b"singularity-vault-index-v1\0";
+pub(crate) const VAULT_SIG_PAYLOAD_BYTES: usize = 87;
 const SIGNATURE_VERSION: u32 = 1;
 const ALGORITHM_ED25519: &str = "ed25519";
 
 #[derive(Debug, Clone, Copy)]
-pub struct VaultSigFields {
-    pub version: u32,
-    pub sequence: u64,
-    pub generated_at_unix: u64,
-    pub expires_at_unix: u64,
-    pub index_sha256: [u8; 32],
+pub(crate) struct VaultSigFields {
+    pub(crate) version: u32,
+    pub(crate) sequence: u64,
+    pub(crate) generated_at_unix: u64,
+    pub(crate) expires_at_unix: u64,
+    pub(crate) index_sha256: [u8; 32],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SigStatus {
+pub(crate) enum SigStatus {
     Verified { key_id: String, trusted: bool },
 }
 
-pub fn encode_hex(bytes: &[u8]) -> String {
+pub(crate) fn encode_hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);
     for b in bytes {
         let _ = write!(&mut out, "{b:02x}");
@@ -41,20 +39,23 @@ pub fn encode_hex(bytes: &[u8]) -> String {
     out
 }
 
-pub fn sha256_bytes(bytes: &[u8]) -> [u8; 32] {
+const DIGEST_DOMAIN: &[u8] = b"singularity-splugin-v1\0";
+const SIG_DOMAIN: &[u8] = b"singularity-splugin-sig-v1\0";
+
+pub(crate) fn sha256_bytes(bytes: &[u8]) -> [u8; 32] {
     Sha256::digest(bytes).into()
 }
 
-pub fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     encode_hex(&sha256_bytes(bytes))
 }
 
-pub fn compute_key_id(public_key: &[u8; 32]) -> String {
+pub(crate) fn compute_key_id(public_key: &[u8; 32]) -> String {
     let digest: [u8; 32] = Sha256::digest(public_key).into();
     encode_hex(&digest[..8])
 }
 
-pub fn decode_hex_fixed<const N: usize>(hex: &str, label: &str) -> Result<[u8; N], String> {
+pub(crate) fn decode_hex_fixed<const N: usize>(hex: &str, label: &str) -> Result<[u8; N], String> {
     let trimmed = hex.trim();
     if trimmed.len() != N * 2 || !trimmed.is_ascii() {
         return Err(format!("{label} must be {} hex chars", N * 2));
@@ -78,7 +79,7 @@ fn from_hex_nibble(b: u8, label: &str) -> Result<u8, String> {
     }
 }
 
-pub fn load_signing_key(
+pub(crate) fn load_signing_key(
     env_name: Option<&str>,
     file_path: Option<&Path>,
 ) -> Result<Option<[u8; 32]>, String> {
@@ -95,7 +96,7 @@ pub fn load_signing_key(
     Ok(None)
 }
 
-pub fn compute_package_digest(
+pub(crate) fn compute_package_digest(
     manifest_raw: &[u8],
     wasm_bytes: &[u8],
     assets: &BTreeMap<String, Vec<u8>>,
@@ -125,7 +126,10 @@ fn domain_package_sig_msg(digest: &[u8; 32]) -> Vec<u8> {
     msg
 }
 
-pub fn sign_package_digest(digest: &[u8; 32], sk_bytes: &[u8; 32]) -> Result<String, String> {
+pub(crate) fn sign_package_digest(
+    digest: &[u8; 32],
+    sk_bytes: &[u8; 32],
+) -> Result<String, String> {
     let sk = SigningKey::from_bytes(sk_bytes);
     let pk_bytes = sk.verifying_key().to_bytes();
     let sig = sk.sign(&domain_package_sig_msg(digest));
@@ -140,7 +144,7 @@ pub fn sign_package_digest(digest: &[u8; 32], sk_bytes: &[u8; 32]) -> Result<Str
     toml::to_string(&env).map_err(|e| format!("encode SIGNATURE TOML: {e}"))
 }
 
-pub fn verify_signature_entry(
+pub(crate) fn verify_signature_entry(
     sig_raw: &[u8],
     expected_digest: &[u8; 32],
     trusted_keys_hex: &[String],
@@ -178,7 +182,7 @@ pub fn verify_signature_entry(
     Ok(SigStatus::Verified { key_id, trusted })
 }
 
-pub fn build_vault_sig_message(fields: &VaultSigFields) -> [u8; VAULT_SIG_PAYLOAD_BYTES] {
+pub(crate) fn build_vault_sig_message(fields: &VaultSigFields) -> [u8; VAULT_SIG_PAYLOAD_BYTES] {
     let mut msg = [0u8; VAULT_SIG_PAYLOAD_BYTES];
     let mut pos = 0usize;
     let dlen = VAULT_SIG_DOMAIN.len();
@@ -196,7 +200,7 @@ pub fn build_vault_sig_message(fields: &VaultSigFields) -> [u8; VAULT_SIG_PAYLOA
     msg
 }
 
-pub fn sign_vault_index(
+pub(crate) fn sign_vault_index(
     raw_index_bytes: &[u8],
     sequence: u64,
     generated_at_unix: u64,
@@ -233,13 +237,15 @@ pub fn sign_vault_index(
     })
 }
 
-pub fn verify_vault_index_signature(
+pub(crate) fn verify_vault_index_signature(
     sig_raw: &[u8],
     trusted_keys_hex: &[String],
     min_sequence: u64,
 ) -> Result<VaultIndexSignature, String> {
     if sig_raw.len() > MAX_VAULT_SIG_BYTES {
-        return Err(format!("index.sig.json exceeds {MAX_VAULT_SIG_BYTES} bytes"));
+        return Err(format!(
+            "index.sig.json exceeds {MAX_VAULT_SIG_BYTES} bytes"
+        ));
     }
     let env: VaultIndexSignature =
         serde_json::from_slice(sig_raw).map_err(|e| format!("invalid index.sig.json: {e}"))?;
@@ -247,7 +253,10 @@ pub fn verify_vault_index_signature(
         return Err(format!("unsupported vault sig version {}", env.version));
     }
     if env.algorithm != ALGORITHM_ED25519 {
-        return Err(format!("unsupported vault sig algorithm '{}'", env.algorithm));
+        return Err(format!(
+            "unsupported vault sig algorithm '{}'",
+            env.algorithm
+        ));
     }
     if env.expires_at_unix < env.generated_at_unix {
         return Err("vault sig expires_at_unix < generated_at_unix".to_owned());
