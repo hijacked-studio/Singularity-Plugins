@@ -1,0 +1,26 @@
+id = "com.singularity.sticky-formatter"
+name = "Sticky Formatter"
+tagline = "Format text, convert to checklists, or split sticky notes in one click."
+description = "Zero-network QuickJS script plugin adding selection formatting actions to the element toolbar, context menu, and Command Palette: Clean Whitespace, Title Case, Convert to Checklist, and Split Lines into Sticky Notes."
+license = "MIT"
+trust_tier = "official"
+featured = true
+categories = ["productivity", "notes", "tools"]
+tags = ["formatting", "sticky-notes", "checklist", "text"]
+icon = "registry/icons/com.singularity.sticky-formatter.svg"
+repository = "https://github.com/hijacked-studio/Singularity-Plugins"
+homepage = "https://github.com/hijacked-studio/Singularity-Plugins"
+
+[author]
+name = "Hijacked Studio"
+github = "hijacked-studio"
+
+[[releases]]
+version = "1.0.0"
+published_at_unix = 1798144800
+changelog = "Initial official release."
+source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
+source_commit = "442a64ace30c13e381b4204c1c481c2874c7eb33"
+source_subdir = "plugins/sticky-formatter"
+build_kind = "js_script"
+platforms = ["desktop", "web", "android"]

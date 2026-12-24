@@ -1,0 +1,29 @@
+id = "com.singularity.color-palette"
+name = "Color Palette Generator"
+version = "1.0.0"
+description = "Curated presets and HSL color-harmony generator that places native ColorSwatch elements onto your canvas in one atomic Undo step."
+script_entry = "plugin.js"
+
+[api_version]
+major = 0
+minor = 3
+patch = 0
+
+[[capabilities]]
+capability = "hud_panel"
+max_panels = 1
+
+[[capabilities]]
+capability = "board_write"
+
+[[hud_panels]]
+panel_id = "palette"
+title = "Color Palette Generator"
+default_size = [340.0, 420.0]
+ui_icon = "sparkles"
+
+[[actions]]
+action_id = "open_palette"
+label = "Open Color Palette Generator"
+surfaces = ["command_palette"]
+ui_icon = "sparkles"

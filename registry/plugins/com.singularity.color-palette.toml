@@ -1,0 +1,26 @@
+id = "com.singularity.color-palette"
+name = "Color Palette Generator"
+tagline = "Generate HSL color harmonies and place native ColorSwatch elements."
+description = "Curated palette presets (Ocean, Sunset, Forest, Nord, Berry, Slate) and 4 HSL harmony modes (Analogous, Complementary, Triadic, Tints & Shades) that place 5 native ColorSwatch elements onto your canvas in one atomic Undo step."
+license = "MIT"
+trust_tier = "official"
+featured = true
+categories = ["canvas_elements", "hud_panels", "utilities"]
+tags = ["colors", "palette", "design", "swatches"]
+icon = "registry/icons/com.singularity.color-palette.svg"
+repository = "https://github.com/hijacked-studio/Singularity-Plugins"
+homepage = "https://github.com/hijacked-studio/Singularity-Plugins"
+
+[author]
+name = "Hijacked Studio"
+github = "hijacked-studio"
+
+[[releases]]
+version = "1.0.0"
+published_at_unix = 1798144800
+changelog = "Initial official release."
+source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
+source_commit = "442a64ace30c13e381b4204c1c481c2874c7eb33"
+source_subdir = "plugins/color-palette"
+build_kind = "js_script"
+platforms = ["desktop", "web", "android"]

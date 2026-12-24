@@ -1,0 +1,26 @@
+id = "com.singularity.pomodoro"
+name = "Pomodoro Timer"
+tagline = "Focus timer canvas widget and floating HUD pill."
+description = "Lightweight zero-network Rust WASM Pomodoro timer with Focus (25m), Short Break (5m), and Long Break (15m) presets powered by v0.3 host timers."
+license = "MIT"
+trust_tier = "official"
+featured = true
+categories = ["productivity", "canvas_elements"]
+tags = ["timer", "focus", "pomodoro", "productivity"]
+icon = "registry/icons/com.singularity.pomodoro.svg"
+repository = "https://github.com/hijacked-studio/Singularity-Plugins"
+homepage = "https://github.com/hijacked-studio/Singularity-Plugins"
+
+[author]
+name = "Hijacked Studio"
+github = "hijacked-studio"
+
+[[releases]]
+version = "1.0.0"
+published_at_unix = 1798144800
+changelog = "Initial official release."
+source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
+source_commit = "442a64ace30c13e381b4204c1c481c2874c7eb33"
+source_subdir = "plugins/pomodoro"
+build_kind = "rust_wasm"
+platforms = ["desktop", "web", "android"]

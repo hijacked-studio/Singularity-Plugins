@@ -1,0 +1,45 @@
+id = "com.singularity.sticky-formatter"
+name = "Sticky Formatter"
+version = "1.0.0"
+description = "Zero-network QuickJS script plugin adding selection formatting actions: clean whitespace, title case, checklist conversion, and sticky splitting."
+script_entry = "plugin.js"
+
+[api_version]
+major = 0
+minor = 3
+patch = 0
+
+[[capabilities]]
+capability = "board_read"
+scope = "selection"
+
+[[capabilities]]
+capability = "board_write"
+
+[[actions]]
+action_id = "clean_whitespace"
+label = "Clean Whitespace & Trim"
+surfaces = ["element_toolbar", "context_menu", "command_palette"]
+target = "selection"
+ui_icon = "edit"
+
+[[actions]]
+action_id = "title_case"
+label = "Convert to Title Case"
+surfaces = ["element_toolbar", "context_menu", "command_palette"]
+target = "selection"
+ui_icon = "file_text"
+
+[[actions]]
+action_id = "to_checklist"
+label = "Convert Lines to Checklist"
+surfaces = ["element_toolbar", "context_menu", "command_palette"]
+target = "selection"
+ui_icon = "check"
+
+[[actions]]
+action_id = "split_lines"
+label = "Split Lines into Sticky Notes"
+surfaces = ["element_toolbar", "context_menu", "command_palette"]
+target = "selection"
+ui_icon = "notes"

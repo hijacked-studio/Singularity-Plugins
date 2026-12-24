@@ -1,0 +1,145 @@
+name: Publish Official Vault
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "README.md"
+      - "CONTRIBUTING.md"
+      - "SECURITY.md"
+  schedule:
+    # Weekly Monday 06:00 UTC refresh to keep 30-day index.sig.json expiry fresh.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-sign:
+    name: Build, Sign & Archive Vault
+    runs-on: ubuntu-latest
+    environment: vault-publish
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    outputs:
+      next_seq: ${{ steps.seq.outputs.next_seq }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust toolchain with wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache vault-builder build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "tools/vault-builder -> target"
+
+      - name: Build vault-builder (release)
+        run: cargo build --manifest-path tools/vault-builder/Cargo.toml --release
+
+      - name: Determine monotonic previous sequence & download immutable existing archives
+        id: seq
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          LIVE_SEQ=0
+          mkdir -p .vault-work/existing/packages
+          if curl -fsSL "https://hijacked-studio.github.io/Singularity-Plugins/index.sig.json" -o .vault-work/live.sig.json 2>/dev/null; then
+            LIVE_SEQ=$(jq -r '.sequence // 0' .vault-work/live.sig.json)
+          fi
+          REL_SEQ=0
+          MAX_REL_SEQ=$(gh release list --limit 100 --json tagName -q '.[] | .tagName | select(startswith("vault-seq-")) | sub("^vault-seq-"; "")' 2>/dev/null | sort -n | tail -n 1 || true)
+          if [ -n "$MAX_REL_SEQ" ]; then
+            REL_SEQ="$MAX_REL_SEQ"
+          fi
+          PREV_SEQ=$(( LIVE_SEQ > REL_SEQ ? LIVE_SEQ : REL_SEQ ))
+          NEXT_SEQ=$(( PREV_SEQ + 1 ))
+          echo "prev_seq=$PREV_SEQ" >> "$GITHUB_OUTPUT"
+          echo "next_seq=$NEXT_SEQ" >> "$GITHUB_OUTPUT"
+          echo "Publishing Vault sequence $NEXT_SEQ (prev=$PREV_SEQ, live=$LIVE_SEQ, release=$REL_SEQ)"
+
+          if curl -fsSL "https://hijacked-studio.github.io/Singularity-Plugins/index.json" -o .vault-work/live.index.json 2>/dev/null; then
+            jq -r '.plugins[].releases[].archive_path' .vault-work/live.index.json | while read -r rel; do
+              [ -n "$rel" ] || continue
+              mkdir -p ".vault-work/existing/$(dirname "$rel")"
+              curl -fsSL "https://hijacked-studio.github.io/Singularity-Plugins/$rel" -o ".vault-work/existing/$rel" || true
+            done
+          fi
+
+      - name: Build & sign Vault site (public/)
+        env:
+          VAULT_ED25519_PRIVATE_KEY: ${{ secrets.VAULT_ED25519_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          tools/vault-builder/target/release/vault-builder build-site \
+            --registry registry \
+            --out public \
+            --prev-sequence "${{ steps.seq.outputs.prev_seq }}" \
+            --existing-packages-dir .vault-work/existing \
+            --sign-key-env VAULT_ED25519_PRIVATE_KEY \
+            --ttl-days 30 \
+            --site-dir site
+
+      - name: Verify signed Vault bundle offline
+        run: |
+          tools/vault-builder/target/release/vault-builder verify-site \
+            --site public \
+            --keys registry/keys.toml \
+            --min-sequence "${{ steps.seq.outputs.next_seq }}"
+
+      - name: Archive immutable backup to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="vault-seq-${{ steps.seq.outputs.next_seq }}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            rm -rf .vault-work/release-assets
+            mkdir -p .vault-work/release-assets
+            cp public/index.json .vault-work/release-assets/index.json
+            cp public/index.sig.json .vault-work/release-assets/index.sig.json
+            if [ -d public/packages ]; then
+              while IFS= read -r -d '' f; do
+                rel="${f#public/packages/}"
+                plugin_id="${rel%%/*}"
+                filename="$(basename "$f")"
+                cp "$f" ".vault-work/release-assets/${plugin_id}-${filename}"
+              done < <(find public/packages -type f -name '*.splugin' -print0)
+            fi
+            gh release create "$TAG" .vault-work/release-assets/* \
+              --title "Official Plugin Vault — Sequence ${{ steps.seq.outputs.next_seq }}" \
+              --notes "Automated signed backup for https://hijacked-studio.github.io/Singularity-Plugins/"
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build-and-sign
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
