@@ -41,7 +41,7 @@ jobs:
       - name: Cache vault-builder build artifacts
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: tools/vault-builder
+          workspaces: "tools/vault-builder -> target"
 
       - name: Build vault-builder (release)
         run: cargo build --manifest-path tools/vault-builder/Cargo.toml --release
@@ -58,9 +58,9 @@ jobs:
             LIVE_SEQ=$(jq -r '.sequence // 0' .vault-work/live.sig.json)
           fi
           REL_SEQ=0
-          LATEST_TAG=$(gh release list --limit 20 --json tagName -q '[.[].tagName | select(startswith("vault-seq-"))] | .[0] // ""' || true)
-          if [ -n "$LATEST_TAG" ]; then
-            REL_SEQ="${LATEST_TAG#vault-seq-}"
+          MAX_REL_SEQ=$(gh release list --limit 100 --json tagName -q '.[] | .tagName | select(startswith("vault-seq-")) | sub("^vault-seq-"; "")' 2>/dev/null | sort -n | tail -n 1 || true)
+          if [ -n "$MAX_REL_SEQ" ]; then
+            REL_SEQ="$MAX_REL_SEQ"
           fi
           PREV_SEQ=$(( LIVE_SEQ > REL_SEQ ? LIVE_SEQ : REL_SEQ ))
           NEXT_SEQ=$(( PREV_SEQ + 1 ))
@@ -104,11 +104,19 @@ jobs:
           set -euo pipefail
           TAG="vault-seq-${{ steps.seq.outputs.next_seq }}"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            FILES=(public/index.json public/index.sig.json)
-            while IFS= read -r -d '' f; do
-              FILES+=("$f")
-            done < <(find public/packages -type f -name '*.splugin' -print0 2>/dev/null)
-            gh release create "$TAG" "${FILES[@]}" \
+            rm -rf .vault-work/release-assets
+            mkdir -p .vault-work/release-assets
+            cp public/index.json .vault-work/release-assets/index.json
+            cp public/index.sig.json .vault-work/release-assets/index.sig.json
+            if [ -d public/packages ]; then
+              while IFS= read -r -d '' f; do
+                rel="${f#public/packages/}"
+                plugin_id="${rel%%/*}"
+                filename="$(basename "$f")"
+                cp "$f" ".vault-work/release-assets/${plugin_id}-${filename}"
+              done < <(find public/packages -type f -name '*.splugin' -print0)
+            fi
+            gh release create "$TAG" .vault-work/release-assets/* \
               --title "Official Plugin Vault — Sequence ${{ steps.seq.outputs.next_seq }}" \
               --notes "Automated signed backup for https://hijacked-studio.github.io/Singularity-Plugins/"
           fi

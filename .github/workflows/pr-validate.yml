@@ -33,7 +33,7 @@ jobs:
       - name: Cache Cargo registry and vault-builder target
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: tools/vault-builder
+          workspaces: "tools/vault-builder -> target"
 
       - name: Test & lint vault-builder
         working-directory: tools/vault-builder
@@ -41,13 +41,15 @@ jobs:
           cargo test
           cargo clippy --all-targets -- -D warnings
 
+      - name: Build vault-builder (release)
+        run: cargo build --manifest-path tools/vault-builder/Cargo.toml --release
+
       - name: Validate registry schemas, keys, revocations, and SVG icons
         run: |
-          tools/vault-builder/target/debug/vault-builder validate --registry registry
+          tools/vault-builder/target/release/vault-builder validate --registry registry
 
       - name: Build pinned releases & generate capability audit report
         run: |
-          cargo build --manifest-path tools/vault-builder/Cargo.toml --release
           tools/vault-builder/target/release/vault-builder pr-audit \
             --registry registry \
             --out-markdown audit.md \
