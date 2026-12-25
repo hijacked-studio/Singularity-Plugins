@@ -110,6 +110,24 @@ pub(crate) fn parse_json_string(bytes: &[u8]) -> Option<(String, usize)> {
     None
 }
 
+pub(crate) fn extract_u64(json: &[u8], key: &[u8]) -> Option<u64> {
+    let rest = find_key_value(json, key)?;
+    let slice = if rest.first() == Some(&b'"') {
+        let end = rest[1..].iter().position(|&b| b == b'"')?;
+        &rest[1..1 + end]
+    } else {
+        let end = rest
+            .iter()
+            .position(|&b| !b.is_ascii_digit())
+            .unwrap_or(rest.len());
+        &rest[..end]
+    };
+    if slice.is_empty() || !slice.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    core::str::from_utf8(slice).ok()?.parse::<u64>().ok()
+}
+
 pub(crate) fn extract_f64(json: &[u8], key: &[u8]) -> Option<f64> {
     let rest = find_key_value(json, key)?;
     parse_f64_prefix(rest)
@@ -166,6 +184,7 @@ pub(crate) fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
 pub(crate) fn split_top_level_objects(array_bytes: &[u8]) -> Vec<&[u8]> {
     let mut out = Vec::new();
     let mut depth = 0i32;
+    let mut arr_depth = 0i32;
     let mut in_str = false;
     let mut esc = false;
     let mut start: Option<usize> = None;
@@ -182,6 +201,13 @@ pub(crate) fn split_top_level_objects(array_bytes: &[u8]) -> Vec<&[u8]> {
         }
         match b {
             b'"' => in_str = true,
+            b'[' => arr_depth += 1,
+            b']' => {
+                arr_depth -= 1;
+                if depth == 0 && arr_depth <= 0 {
+                    break;
+                }
+            }
             b'{' => {
                 if depth == 0 {
                     start = Some(i);

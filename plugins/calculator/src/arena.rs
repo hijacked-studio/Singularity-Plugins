@@ -2,9 +2,9 @@
 //! Keeps WASM linear memory strictly constant across millions of calls with zero heap fragmentation.
 
 #[cfg(target_arch = "wasm32")]
-pub(crate) const SLOT_COUNT: usize = 8;
+pub(crate) const SLOT_COUNT: usize = 4;
 #[cfg(target_arch = "wasm32")]
-pub(crate) const SLOT_SIZE: usize = 16 * 1024;
+pub(crate) const SLOT_SIZE: usize = 128 * 1024;
 #[cfg(target_arch = "wasm32")]
 const SCRATCH_SIZE: usize = 16 * 1024;
 
@@ -43,7 +43,7 @@ mod wasm_mem {
         // SAFETY: Single-threaded WASM guest execution; no concurrent access to `ARENA.slots`.
         let slots = unsafe { &mut *ARENA.slots.get() };
         let mut i = 0;
-        // BOUNDED: i increments strictly to SLOT_COUNT (8).
+        // BOUNDED: i increments strictly to SLOT_COUNT (4).
         while i < SLOT_COUNT {
             if !used[i] {
                 used[i] = true;
@@ -64,7 +64,7 @@ mod wasm_mem {
         // SAFETY: Single-threaded WASM guest execution; no concurrent access to `ARENA.in_use`.
         let used = unsafe { &mut *ARENA.in_use.get() };
         let mut i = 0;
-        // BOUNDED: i increments strictly to SLOT_COUNT (8).
+        // BOUNDED: i increments strictly to SLOT_COUNT (4).
         while i < SLOT_COUNT {
             let start = slots[i].0.as_ptr() as usize;
             if target == start {

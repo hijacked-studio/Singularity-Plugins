@@ -252,7 +252,7 @@ fn ui_tree_patch_and_protocol_builders_emit_valid_wire_json() {
             true,
             Some("Notes/Note.md"),
         ))
-        .child(UiNodeBuilder::button(3, "Run", "primary", Some("play")))
+        .child(UiNodeBuilder::button(3, "Run", "primary", Some("sparkles")))
         .build_tree("main", "Demo");
     assert!(tree.contains(r#""drag_payload":"Notes/Note.md""#));
     assert_eq!(json_extract_str(&tree, "panel_id"), Some("main"));
@@ -273,4 +273,18 @@ fn ui_tree_patch_and_protocol_builders_emit_valid_wire_json() {
 
     let op = BoardOp::update_element(9, r#"{"x":10}"#);
     assert!(op.contains(r#""kind":"update_element""#));
+    let nested_upd = BoardOp::update_element(9, r##"{"surface":{"background":"#fff"}}"##);
+    assert_eq!(
+        nested_upd,
+        r##"{"kind":"update_element","element_id":9,"surface":{"background":"#fff"}}"##
+    );
+    let nested_create = BoardOp::create_element(
+        "shape",
+        [0.0, 0.0, 10.0, 10.0],
+        r#"{"text_style":{"bold":true}}"#,
+    );
+    assert!(
+        nested_create.ends_with(r#","text_style":{"bold":true}}"#),
+        "got: {nested_create}"
+    );
 }

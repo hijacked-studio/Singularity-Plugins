@@ -141,10 +141,11 @@ impl BoardOp {
             .field_f32("y", rect[1])
             .field_f32("w", rect[2])
             .field_f32("h", rect[3]);
-        let trimmed = extra_fields_json
-            .trim()
-            .trim_start_matches('{')
-            .trim_end_matches('}')
+        let trimmed = extra_fields_json.trim();
+        let trimmed = trimmed
+            .strip_prefix('{')
+            .and_then(|s| s.strip_suffix('}'))
+            .unwrap_or(trimmed)
             .trim();
         if !trimmed.is_empty() {
             w.field_raw_obj_tail(trimmed);

@@ -16,12 +16,23 @@ pub(crate) struct ParsedSemver<'a> {
 
 impl<'a> ParsedSemver<'a> {
     pub(crate) fn parse(raw: &'a str) -> Option<Self> {
-        let trimmed = raw.trim().strip_prefix('v').unwrap_or_else(|| raw.trim());
-        let no_build = trimmed.split('+').next().unwrap_or(trimmed);
-        let (core, prerelease) = match no_build.split_once('-') {
+        if raw.is_empty() || raw.trim() != raw {
+            return None;
+        }
+        let no_v = raw.strip_prefix('v').unwrap_or(raw);
+        let before_build = match no_v.split_once('+') {
+            Some((left, b)) => {
+                if !is_valid_build_metadata(b) {
+                    return None;
+                }
+                left
+            }
+            None => no_v,
+        };
+        let (core, prerelease) = match before_build.split_once('-') {
             Some((c, p)) if !p.is_empty() => (c, Some(p)),
             Some(_) => return None,
-            None => (no_build, None),
+            None => (before_build, None),
         };
         let mut parts = core.split('.');
         let major = parse_numeric_part(parts.next()?)?;
@@ -31,9 +42,7 @@ impl<'a> ParsedSemver<'a> {
             return None;
         }
         if let Some(pre) = prerelease
-            && !pre
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+            && !is_valid_prerelease(pre)
         {
             return None;
         }
@@ -43,6 +52,10 @@ impl<'a> ParsedSemver<'a> {
             patch,
             prerelease,
         })
+    }
+
+    pub(crate) fn canonical_key(&self) -> (u64, u64, u64, Option<&'a str>) {
+        (self.major, self.minor, self.patch, self.prerelease)
     }
 
     pub(crate) fn cmp_semver(&self, other: &Self) -> Ordering {
@@ -55,7 +68,7 @@ impl<'a> ParsedSemver<'a> {
             (None, None) => Ordering::Equal,
             (Some(_), None) => Ordering::Less,
             (None, Some(_)) => Ordering::Greater,
-            (Some(a), Some(b)) => a.cmp(b),
+            (Some(a), Some(b)) => cmp_prerelease(a, b),
         }
     }
 }
@@ -64,7 +77,59 @@ fn parse_numeric_part(s: &str) -> Option<u64> {
     if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
+    if s.len() > 1 && s.starts_with('0') {
+        return None;
+    }
     s.parse::<u64>().ok()
+}
+
+fn is_valid_build_metadata(b: &str) -> bool {
+    !b.is_empty()
+        && b.split('.').all(|id| {
+            !id.is_empty()
+                && id
+                    .bytes()
+                    .all(|ch| ch.is_ascii_alphanumeric() || ch == b'-')
+        })
+}
+
+fn is_valid_prerelease(pre: &str) -> bool {
+    pre.split('.').all(|id| {
+        if id.is_empty()
+            || !id
+                .bytes()
+                .all(|ch| ch.is_ascii_alphanumeric() || ch == b'-')
+        {
+            return false;
+        }
+        let all_digits = id.bytes().all(|ch| ch.is_ascii_digit());
+        !(all_digits && id.len() > 1 && id.starts_with('0'))
+    })
+}
+
+fn cmp_prerelease(a: &str, b: &str) -> Ordering {
+    let mut ia = a.split('.');
+    let mut ib = b.split('.');
+    loop {
+        match (ia.next(), ib.next()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(pa), Some(pb)) => {
+                let na = pa.bytes().all(|c| c.is_ascii_digit());
+                let nb = pb.bytes().all(|c| c.is_ascii_digit());
+                let ord = match (na, nb) {
+                    (true, true) => pa.len().cmp(&pb.len()).then_with(|| pa.cmp(pb)),
+                    (true, false) => Ordering::Less,
+                    (false, true) => Ordering::Greater,
+                    (false, false) => pa.cmp(pb),
+                };
+                if ord != Ordering::Equal {
+                    return ord;
+                }
+            }
+        }
+    }
 }
 
 pub(crate) fn is_valid_semver(raw: &str) -> bool {
@@ -183,15 +248,17 @@ pub(crate) fn is_valid_semver_range(spec: &str) -> bool {
 
 #[cfg(test)]
 pub(crate) fn matches_semver_range(spec: &str, version: &str) -> bool {
-    let Some(candidate) = ParsedSemver::parse(version) else {
-        return false;
-    };
     if spec.is_empty() || spec.len() > MAX_SEMVER_RANGE_BYTES || spec.trim() != spec {
         return false;
     }
     if spec == "*" {
         return true;
     }
+    let Some(candidate) = ParsedSemver::parse(version) else {
+        let trimmed = version.trim();
+        let target = spec.strip_prefix('=').map_or(spec, str::trim);
+        return !trimmed.is_empty() && target == trimmed;
+    };
     let mut count = 0usize;
     for part in spec.split(',') {
         count += 1;

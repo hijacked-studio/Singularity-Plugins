@@ -229,6 +229,9 @@ fn extract_archive_entries(raw_bytes: &[u8]) -> Result<ExtractedArchive, String>
     reject_duplicate_zip_entries(raw_bytes)?;
     let mut zip = ZipArchive::new(Cursor::new(raw_bytes))
         .map_err(|e| format!("malformed zip archive: {e}"))?;
+    if zip.offset() != 0 {
+        return Err("zip archive must not contain prepended bytes".to_owned());
+    }
     if zip.len() > MAX_ARCHIVE_ENTRIES {
         return Err(format!(
             "archive entry count {} exceeds {MAX_ARCHIVE_ENTRIES}",

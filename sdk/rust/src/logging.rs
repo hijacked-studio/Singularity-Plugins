@@ -14,6 +14,42 @@ pub enum LogLevel {
 #[link(wasm_import_module = "env")]
 unsafe extern "C" {
     fn singularity_log(level: i32, ptr: i32, len: i32);
+    fn singularity_now_ms() -> f64;
+    fn singularity_random_u64() -> i64;
+}
+
+/// Returns current Unix timestamp in milliseconds from `env.singularity_now_ms`.
+#[must_use]
+pub fn now_ms() -> f64 {
+    #[cfg(target_arch = "wasm32")]
+    {
+        // SAFETY: `singularity_now_ms` is a side-effect-free host import returning Unix ms.
+        let ms = unsafe { singularity_now_ms() };
+        if ms.is_finite() && ms >= 0.0 { ms } else { 0.0 }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
+    }
+}
+
+/// Returns a 64-bit random value from `env.singularity_random_u64`.
+#[must_use]
+pub fn random_u64() -> u64 {
+    #[cfg(target_arch = "wasm32")]
+    {
+        // SAFETY: `singularity_random_u64` is a host import returning 64 random bits.
+        unsafe { singularity_random_u64() as u64 }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(1u128, |d| d.as_nanos());
+        (nanos as u64) ^ ((nanos >> 64) as u64).rotate_left(17) ^ 0x9E37_79B9_7F4A_7C15
+    }
 }
 
 fn emit_log(level: LogLevel, msg: &str) {

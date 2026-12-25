@@ -5,6 +5,7 @@ pub(crate) enum Json {
     Null,
     Bool(bool),
     Num(f64),
+    Uint(u64),
     Str(String),
     Arr(Vec<Json>),
     Obj(Vec<(String, Json)>),
@@ -27,7 +28,8 @@ impl Json {
 
     pub(crate) fn as_u64(&self) -> Option<u64> {
         match self {
-            Self::Num(n) if *n >= 0.0 => Some(*n as u64),
+            Self::Uint(u) => Some(*u),
+            Self::Num(n) if *n >= 0.0 && n.is_finite() => Some(*n as u64),
             _ => None,
         }
     }
@@ -240,6 +242,12 @@ impl<'a> Parser<'a> {
             }
         }
         let s = core::str::from_utf8(self.bytes.get(start..self.pos)?).ok()?;
+        if !s.is_empty()
+            && s.bytes().all(|b| b.is_ascii_digit())
+            && let Ok(u) = s.parse::<u64>()
+        {
+            return Some(Json::Uint(u));
+        }
         let n = s.parse::<f64>().ok()?;
         n.is_finite().then_some(Json::Num(n))
     }

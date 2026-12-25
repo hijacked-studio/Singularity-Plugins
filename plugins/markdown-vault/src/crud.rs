@@ -76,7 +76,10 @@ impl VaultState {
         push_json_str(&mut out, &snippet);
         out.push_str(",\"vault_path\":");
         push_json_str(&mut out, path);
-        if let Some((wx, wy)) = world_pos {
+        if let Some((wx, wy)) = world_pos
+            && wx.is_finite()
+            && wy.is_finite()
+        {
             out.push_str(&format!(",\"x\":{wx},\"y\":{wy}"));
         }
         out.push_str("}]}]}");

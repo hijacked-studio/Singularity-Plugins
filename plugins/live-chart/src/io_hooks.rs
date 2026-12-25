@@ -1,6 +1,8 @@
 //! Importers (`.series`/`.chart`, `.mmd`/`.mermaid`), CSV exporter, and GitHub URL unfurler.
 
-use crate::json::{extract_f64, extract_str, push_f64, push_json_escaped, split_top_level_objects};
+use crate::json::{
+    extract_f64, extract_str, extract_u64, push_f64, push_json_escaped, split_top_level_objects,
+};
 use crate::state::{ChartMode, ChartState, MAX_POINTS};
 
 pub(crate) fn handle_import_file(req: &[u8], out: &mut Vec<u8>) {
@@ -77,12 +79,18 @@ fn import_mermaid(content: &str, wx: f64, wy: f64, out: &mut Vec<u8>) {
         if a_id.is_empty() || b_id.is_empty() {
             continue;
         }
-        let ai = upsert_node(&mut nodes, a_id, a_lbl);
-        let bi = upsert_node(&mut nodes, b_id, b_lbl);
-        if ai != bi && nodes.len() <= 24 {
+        let Some(ai) = upsert_node(&mut nodes, a_id, a_lbl) else {
+            continue;
+        };
+        let Some(bi) = upsert_node(&mut nodes, b_id, b_lbl) else {
+            continue;
+        };
+        if ai != bi && nodes.len() + edges.len() < 64 {
             edges.push((ai, bi));
         }
     }
+    let edge_cap = 64usize.saturating_sub(nodes.len());
+    edges.truncate(edge_cap);
     if nodes.is_empty() {
         out.extend_from_slice(b"{\"handled\":false,\"error\":\"no Mermaid edges found\"}");
         return;
@@ -128,13 +136,16 @@ fn parse_node_token(raw: &str) -> (String, String) {
     (clean.to_owned(), clean.to_owned())
 }
 
-fn upsert_node(nodes: &mut Vec<(String, String)>, id: String, lbl: String) -> usize {
+fn upsert_node(nodes: &mut Vec<(String, String)>, id: String, lbl: String) -> Option<usize> {
     if let Some(idx) = nodes.iter().position(|(k, _)| k == &id) {
-        return idx;
+        return Some(idx);
+    }
+    if nodes.len() >= 24 {
+        return None;
     }
     let idx = nodes.len();
     nodes.push((id, lbl));
-    idx
+    Some(idx)
 }
 
 pub(crate) fn handle_export_board(req: &[u8], out: &mut Vec<u8>) {
@@ -145,7 +156,7 @@ pub(crate) fn handle_export_board(req: &[u8], out: &mut Vec<u8>) {
         && elems_slice.first() == Some(&b'[')
     {
         for obj in split_top_level_objects(elems_slice) {
-            let id = extract_f64(obj, b"\"element_id\"").unwrap_or(0.0) as u64;
+            let id = extract_u64(obj, b"\"element_id\"").unwrap_or(0);
             let kind = extract_str(obj, b"\"kind\"").unwrap_or_default();
             let et = extract_str(obj, b"\"title\"").unwrap_or_default();
             let tx = extract_str(obj, b"\"text\"").unwrap_or_default();

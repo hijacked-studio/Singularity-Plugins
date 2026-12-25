@@ -164,7 +164,7 @@
       this._primCount++;
       this._prims.u8(0x02); this._prims.u8(lod); this._prims.u16(0);
       this._prims.u16(shapeId); this._prims.u16(hasAsset);
-      this._prims.rect(rect); this._prims.f32(rotation || 0); this._prims.f32(strokeWidth || 0);
+      this._prims.rect(rect); this._prims.f32(rotation ?? 0); this._prims.f32(strokeWidth ?? 0);
       this._prims.color(fill); this._prims.color(stroke);
       this._prims.u32(pair[0]); this._prims.u32(pair[1]);
       return this;
@@ -173,7 +173,7 @@
       const pair = this._intern(value);
       const lod = lodMinPx === undefined ? 0 : lodMinPx;
       this._primCount++;
-      this._prims.u8(0x03); this._prims.u8(lod); this._prims.u16(flags || 0);
+      this._prims.u8(0x03); this._prims.u8(lod); this._prims.u16(flags ?? 0);
       this._prims.rect(rect); this._prims.f32(fontSize);
       this._prims.u8(align); this._prims.u8(0); this._prims.u16(weight);
       this._prims.color(color); this._prims.u32(pair[0]); this._prims.u32(pair[1]);
@@ -187,7 +187,7 @@
       this._primCount++;
       this._prims.u8(0x04); this._prims.u8(lod); this._prims.u16(0);
       this._prims.rect(rect); this._prims.u32(pair[0]); this._prims.u32(pair[1]);
-      this._prims.f32(cornerRadius || 0); this._prims.u8(mask);
+      this._prims.f32(cornerRadius ?? 0); this._prims.u8(mask);
       this._prims.u8(0); this._prims.u8(0); this._prims.u8(0);
       this._prims.f32(alpha);
       return this;
@@ -198,7 +198,7 @@
       this._primCount++;
       this._prims.u8(0x05); this._prims.u8(lod); this._prims.u16(0);
       this._prims.u16(pts.length); this._prims.u16(0);
-      this._prims.f32(width || 1); this._prims.color(color);
+      this._prims.f32(width ?? 1); this._prims.color(color);
       for (let i = 0; i < pts.length; i++) {
         this._prims.f32(pts[i][0]);
         this._prims.f32(pts[i][1]);
@@ -221,7 +221,7 @@
       this._hits.u32(regionId); this._hits.rect(rect);
       this._hits.u8(cursor === undefined ? CursorKind.Pointer : cursor);
       this._hits.u8(hoverAlpha === undefined ? 24 : hoverAlpha);
-      this._hits.u16(flags || 0);
+      this._hits.u16(flags ?? 0);
       this._hits.u32(pair[0]); this._hits.u32(pair[1]);
       return this;
     }
@@ -260,7 +260,12 @@
       const rawH = (dirtyH === undefined ? this.height : dirtyH) >>> 0;
       this.dirtyW = Math.min(this.width - this.dirtyX, rawW);
       this.dirtyH = Math.min(this.height - this.dirtyY, rawH);
-      this.fullClear = fullClear === undefined ? true : Boolean(fullClear);
+      const defaultFull =
+        this.dirtyX === 0 &&
+        this.dirtyY === 0 &&
+        this.dirtyW === this.width &&
+        this.dirtyH === this.height;
+      this.fullClear = fullClear === undefined ? defaultFull : Boolean(fullClear);
       this.rgba = new Uint8Array(this.dirtyW * this.dirtyH * 4);
     }
     setPixel(x, y, r, g, b, a) {
@@ -287,7 +292,7 @@
     node: (id, kind, children) => (children && children.length ? { id, kind, children } : { id, kind }),
     column: (id, spacing, children) => Ui.node(id, { type: 'column', spacing }, children),
     row: (id, spacing, children, wrap) => Ui.node(id, { type: 'row', spacing, wrap: wrap !== false }, children),
-    toolbar: (id, spacing, children) => Ui.node(id, { type: 'toolbar', spacing: spacing || 4 }, children),
+    toolbar: (id, spacing, children) => Ui.node(id, { type: 'toolbar', spacing: spacing ?? 4 }, children),
     flexSpacer: (id) => Ui.node(id, { type: 'flex_spacer' }),
     splitPane: (id, leftWidth, left, right, opts) => Ui.node(id, Object.assign({ type: 'split_pane', left_width: leftWidth }, opts || {}), [left, right]),
     card: (id, variant, children, opts) => Ui.node(id, Object.assign({ type: 'card', variant: variant || 'surface' }, opts || {}), children),
@@ -299,8 +304,8 @@
     textInput: (id, value, placeholder, opts) => Ui.node(id, Object.assign({ type: 'text_input', value, placeholder }, opts || {})),
     searchInput: (id, value, placeholder) => Ui.node(id, { type: 'search_input', value, placeholder }),
     checkbox: (id, label, checked) => Ui.node(id, { type: 'checkbox', label, checked: Boolean(checked) }),
-    dropdown: (id, options, selectedIndex, minWidth) => Ui.node(id, minWidth ? { type: 'dropdown', options, selected_index: selectedIndex || 0, min_width: minWidth } : { type: 'dropdown', options, selected_index: selectedIndex || 0 }),
-    tabs: (id, items, selectedIndex) => Ui.node(id, { type: 'tabs', items, selected_index: selectedIndex || 0 }),
+    dropdown: (id, options, selectedIndex, minWidth) => Ui.node(id, minWidth ? { type: 'dropdown', options, selected_index: selectedIndex ?? 0, min_width: minWidth } : { type: 'dropdown', options, selected_index: selectedIndex ?? 0 }),
+    tabs: (id, items, selectedIndex) => Ui.node(id, { type: 'tabs', items, selected_index: selectedIndex ?? 0 }),
     slider: (id, value, min, max) => Ui.node(id, { type: 'slider', value, min, max }),
     divider: (id) => Ui.node(id, { type: 'divider' }),
     spacer: (id, size) => Ui.node(id, { type: 'spacer', size }),
@@ -362,7 +367,7 @@
 
   const BoardOp = Object.freeze({
     createMindmapTree: (rootTitle, branches) => ({ kind: 'create_mindmap_tree', root_title: rootTitle, branches }),
-    createStickyNote: (text, offsetX, offsetY) => ({ kind: 'create_sticky_note', text, offset_x: offsetX || 0, offset_y: offsetY || 0 }),
+    createStickyNote: (text, offsetX, offsetY) => ({ kind: 'create_sticky_note', text, offset_x: offsetX ?? 0, offset_y: offsetY ?? 0 }),
     createMarkdownNoteCard: (title, markdown, opts) => Object.assign({ kind: 'create_markdown_note_card', title, markdown }, opts || {}),
     createPluginElement: (spec) => Object.assign({ kind: 'create_plugin_element' }, spec),
     createUrlCard: (spec) => Object.assign({ kind: 'create_url_card' }, spec),
