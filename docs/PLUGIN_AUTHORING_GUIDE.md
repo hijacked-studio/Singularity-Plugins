@@ -8,7 +8,7 @@
 - **Runtime Status**: Track 4 Runtime Parity, CLI Install & Dogfooding (`ADR-026`) and Official Plugin Vault (`V0`–`V5`, **Live** at `https://hijacked-studio.github.io/Singularity-Plugins/`) **VERIFIED** across Windows Native (`wasmtime`), Web (`wasm32` per-plugin Dedicated Workers, `1,805,046` B lazy `js-runner`), Android `aarch64` & `armv7` (`wasmi`)
 - **Companion Docs**: [README.md](../README.md) · [CONTRIBUTING.md](../CONTRIBUTING.md) · [SECURITY.md](../SECURITY.md) (main-repo specs: `docs/PLUGIN_SYSTEM_SPEC.md`, `docs/PLUGIN_SYSTEM_LIVE.md`, `docs/PLUGIN_VAULT_SPEC.md`, `docs/PLUGIN_VAULT_LIVE.md`)
 - **Reference Plugin Templates & SDKs** *(production binaries ship **zero built-in plugins**; all 8 official plugins install on demand from the Official Plugin Vault at `https://hijacked-studio.github.io/Singularity-Plugins/`)*:
-  - Canvas Element (Tier-1 `SPDL` v1, zero-permission `no_std`, `schema_version = 2` `on_state_migrate`, reactive `input`/`result` ports, zero-perm `summarize_result` toast, `24,151` B zlib / `40,309` B raw): [plugins/calculator/](../plugins/calculator/)
+  - Floating HUD Overlay (Tier-4 `PluginUiTree`, `Alt+C`, Standard & Scientific modes, expression input, memory registers, persistent `storage_kv` history tape, 1-click Copy & Pin to Canvas): [plugins/calculator/](../plugins/calculator/)
   - Floating HUD Panel (Tier-4 `PluginUiTree`/`UiPatch`, streaming HTTP, blind secrets, `storage.kv`, 1-Undo Mindmap): [plugins/llm-chat/](../plugins/llm-chat/)
   - Obsidian-Style Markdown Vault HUD (Tier-4 `RichTextEditor`, chrooted `cloud.files`, `storage.kv`, 1-Undo `CreateMarkdownNoteCard`, `[[@id]]` `FocusElement`): [plugins/markdown-vault/](../plugins/markdown-vault/)
   - Phase 4 Extension Showcase (Reactive Chart ports, `draw_chart` custom tool, `.series`/`.mmd` importers, CSV exporter, `github.com` URL unfurler, `plot_series` dynamic MCP tool): [plugins/live-chart/](../plugins/live-chart/)
@@ -408,14 +408,14 @@ Node shape: `{ "id": <u32>, "kind": { "type": "...", ... }, "children": [...] }`
 | `"type"` | Fields |
 | :--- | :--- |
 | `"column"` | `spacing: f32` (`>= 0`) |
-| `"row"` | `spacing: f32` (`>= 0`), `wrap?: bool` (default `true`; set `false` for crisp single-row) |
+| `"row"` | `spacing: f32` (`>= 0`), `wrap?: bool` (default `true`; set `false` for crisp single-row), `equal_columns?: bool` (default `false`; divides available width evenly across children), `item_height?: f32` (`18.0..=128.0`) |
 | `"flex_spacer"` | *(pushes following `toolbar` children right-aligned)* |
 | `"toolbar"` | `spacing?: f32` (single-row vertically centered; pairs with `flex_spacer`) |
 | `"split_pane"` | `left_width: f32`, `min_left_width?: f32`, `max_left_width?: f32`, `left_collapsed?: bool` *(expects 2 children)* |
 | `"card"` | `variant?: CardVariant`, `padding?: f32`, `spacing?: f32` |
 | `"collapsible"` | `title: String`, `expanded: bool`, `badge?: String` *(emits `toggled`)* |
 | `"scroll_area"` | `stick_to_bottom?: bool` (default **`false`**), `max_height?: f32`, `reserve_bottom?: f32` |
-| `"label"` | `text: String`, `muted?: bool`, `role?: TextRole` |
+| `"label"` | `text: String`, `muted?: bool`, `role?: TextRole`, `font_size?: f32` (`9.0..=48.0`), `align?: "left" \| "center" \| "right"` (default `"left"`) |
 | `"button"` | `label: String`, `primary?: bool`, `variant?: ButtonVariant`, `icon?: PluginUiIcon`, `disabled?: bool`, `tooltip?: String`, `copy_text?: String` |
 | `"icon_button"` | `icon: PluginUiIcon`, `tooltip: String`, `active?: bool`, `disabled?: bool`, `variant?: ButtonVariant`, `copy_text?: String` |
 | `"text_input"` | `value: String`, `placeholder: String`, `multiline?: bool`, `submit_on_enter?: bool`, `max_lines?: u8` |
@@ -957,6 +957,7 @@ cargo run --manifest-path tools/vault-builder/Cargo.toml -- build-plugin \
 1. `cargo run -p singularity-plugin-cli -- new my-widget --id com.example.my-widget --name "My Widget" --lang rust --template element --sdk-path ./sdk/rust` *(or `--lang ts --template full`)*
 2. `build` → `validate` → `pack` → `inspect` → `test` *(smoke-tests both `Wasmtime` and `Wasmi`)* → `hot-reload` *(defaults to `my-widget/<manifest.id>.splugin`)*.
 3. Install locally via **Settings → Plugins → Install Plugin (.splugin)** or `singularity-plugin install my-widget.splugin`.
+   - To test an official `com.singularity.*` plugin locally without an official signature, pass `--dev` (rewrites `com.singularity.<slug>` → `dev.singularity.<slug>` and appends ` (Dev)` to `name` in memory without modifying `manifest.toml`) or `--dev-id <id>` to `singularity-plugin pack|install|hot-reload` or `vault-builder build-plugin`.
 
 *(For zero-dependency `#![no_std]` bare-metal authoring without `sdk/rust`, see `plugins/calculator/` in `Singularity-Plugins`.)*
 
@@ -995,7 +996,7 @@ Submit a PR adding or updating `registry/plugins/<plugin_id>.toml` (filename ste
 ### 13.2 Icon & Namespace Rules
 
 - **SVG Icon (`registry/icons/<plugin_id>.svg`)**: Valid UTF-8 `<svg>`, `1..=32 KiB`. Must **not** contain `<script`, `<foreignObject`, `javascript:`, `<!ENTITY`, or inline `on*=` event handler attributes.
-- **Reserved Namespace (`com.singularity.*`)**: All install paths reject `com.singularity.*` archives unless signed by Singularity's official Ed25519 trust root (`OFFICIAL_TRUSTED_PLUGIN_PUBLIC_KEYS`). Community authors must use their own reverse-DNS identifier (e.g., `com.yourname.my-plugin`).
+- **Reserved Namespace (`com.singularity.*`)**: All install paths reject `com.singularity.*` archives unless signed by Singularity's official Ed25519 trust root (`OFFICIAL_TRUSTED_PLUGIN_PUBLIC_KEYS`). Community authors must use their own reverse-DNS identifier (e.g., `com.yourname.my-plugin`). For local testing of official plugins before signing/merge, use `--dev` (in-memory rewrite to `dev.singularity.<slug>` + ` (Dev)`) or `--dev-id <id>` on `singularity-plugin pack|install|hot-reload` and `vault-builder build-plugin`.
 
 ### 13.3 Pre-Flight Validation & PR Lifecycle
 

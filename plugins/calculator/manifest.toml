@@ -1,50 +1,35 @@
 id = "com.singularity.calculator"
 name = "Calculator"
-version = "1.0.0"
-description = "Zero-permission Tier-1 calculator canvas element with reactive number ports."
+version = "2.0.0"
+description = "Floating HUD overlay calculator with Standard & Scientific modes, expression input, memory registers, persistent history tape, and 1-click Pin to Canvas."
 
 [api_version]
 major = 0
 minor = 3
 patch = 0
 
-[[elements]]
-element_type = "calculator"
-label = "Calculator"
-default_size = [260.0, 360.0]
-min_size = [220.0, 300.0]
-rotatable = true
-aspect_locked_by_default = false
-connectable = true
+[[capabilities]]
+capability = "hud_panel"
+max_panels = 1
+default_shortcut = "Alt+C"
+
+[[capabilities]]
+capability = "storage_kv"
+quota_bytes = 65536
+
+[[capabilities]]
+capability = "board_write"
+
+[[hud_panels]]
+panel_id = "calculator"
+title = "Calculator"
+default_shortcut = "Alt+C"
+default_size = [320.0, 500.0]
 ui_icon = "calculator"
-default_subtitle = "0"
-default_searchable_text = "Calculator 0"
-schema_version = 2
-
-[elements.default_state]
-acc = 0.0
-disp = "0"
-expr = ""
-fresh = true
-op = ""
-
-[[elements.ports]]
-name = "input"
-direction = "input"
-value_kind = "number"
-label = "Input"
-
-[[elements.ports]]
-name = "result"
-direction = "output"
-value_kind = "number"
-label = "Result"
 
 [[actions]]
-action_id = "summarize_result"
-label = "Show Result Notice"
-surfaces = ["element_toolbar", "context_menu"]
-target = "own_elements"
-element_types = ["calculator"]
+action_id = "open_calculator"
+label = "Open Calculator"
+surfaces = ["command_palette"]
 ui_icon = "calculator"
 destructive = false

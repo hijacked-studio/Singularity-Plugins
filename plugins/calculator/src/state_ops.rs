@@ -1,0 +1,358 @@
+//! Arithmetic, scientific, memory, expression, and history operations on `CalcApp`.
+
+use crate::expr::{self, EvalEnv};
+use crate::json::format_f64;
+use crate::state::{AngleUnit, CalcApp, HistoryEntry, MAX_HISTORY};
+use crate::ui;
+
+impl CalcApp {
+    pub(super) fn apply_memory(&mut self, node_id: u32) {
+        let cur = self.current_value();
+        match node_id {
+            ui::NODE_MEM_MC => {
+                self.memory = 0.0;
+                self.has_memory = false;
+            }
+            ui::NODE_MEM_MR if self.has_memory => {
+                self.display = format_f64(self.memory);
+                self.fresh = true;
+            }
+            ui::NODE_MEM_MP => {
+                self.memory = if self.has_memory {
+                    self.memory + cur
+                } else {
+                    cur
+                };
+                self.has_memory = true;
+                self.fresh = true;
+            }
+            ui::NODE_MEM_MM => {
+                self.memory = if self.has_memory {
+                    self.memory - cur
+                } else {
+                    -cur
+                };
+                self.has_memory = true;
+                self.fresh = true;
+            }
+            ui::NODE_MEM_MS => {
+                self.memory = cur;
+                self.has_memory = true;
+                self.fresh = true;
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn apply_sci_or_keypad(&mut self, node_id: u32) -> Option<bool> {
+        if let Some(sci_key) = ui::sci_key_for_node(node_id) {
+            return Some(self.apply_sci(sci_key));
+        }
+        let key = ui::keypad_key_for_node(node_id)?;
+        Some(self.apply_key(key))
+    }
+
+    fn apply_sci(&mut self, key: &str) -> bool {
+        match key {
+            "pi" => {
+                self.display = format_f64(std::f64::consts::PI);
+                self.fresh = true;
+                false
+            }
+            "e" => {
+                self.display = format_f64(std::f64::consts::E);
+                self.fresh = true;
+                false
+            }
+            "(" | ")" => {
+                self.expr_draft.push_str(key);
+                false
+            }
+            "pow" => {
+                self.push_op('^');
+                false
+            }
+            "sq" => self.apply_unary_custom("sqr", |x| Ok(x * x)),
+            "inv" => self.apply_unary_custom("1/", |x| {
+                if x == 0.0 {
+                    Err("Division by zero")
+                } else {
+                    Ok(1.0 / x)
+                }
+            }),
+            "fact" => self.apply_unary_custom("fact", expr::factorial),
+            fn_name => {
+                let unit = self.angle;
+                let suffix = if matches!(fn_name, "sin" | "cos" | "tan") && unit == AngleUnit::Deg {
+                    "°"
+                } else {
+                    ""
+                };
+                let label = format!("{fn_name}({}{suffix})", self.display);
+                self.finish_unary(
+                    &label,
+                    expr::apply_func(fn_name, self.current_value(), unit),
+                )
+            }
+        }
+    }
+
+    fn apply_unary_custom(
+        &mut self,
+        label: &str,
+        f: impl FnOnce(f64) -> Result<f64, &'static str>,
+    ) -> bool {
+        let cur = self.current_value();
+        let expr_str = if label == "fact" {
+            format!("{}!", self.display)
+        } else if label == "1/" {
+            format!("1/({})", self.display)
+        } else {
+            format!("({})²", self.display)
+        };
+        self.finish_unary(&expr_str, f(cur))
+    }
+
+    fn finish_unary(&mut self, expr_label: &str, res: Result<f64, &'static str>) -> bool {
+        match res {
+            Ok(v) if v.is_finite() => {
+                let formatted = format_f64(v);
+                self.expr_line = format!("{expr_label} =");
+                self.display = formatted.clone();
+                self.last_ans = v;
+                self.acc = v;
+                self.pending_op = None;
+                self.fresh = true;
+                self.push_history(expr_label, &formatted);
+                true
+            }
+            Ok(_) => {
+                self.set_error("Overflow");
+                false
+            }
+            Err(msg) => {
+                self.set_error(msg);
+                false
+            }
+        }
+    }
+
+    pub(crate) fn apply_key(&mut self, key: char) -> bool {
+        match key {
+            '0'..='9' => {
+                self.push_digit(key);
+                false
+            }
+            '.' => {
+                self.push_decimal();
+                false
+            }
+            '+' | '-' | '*' | '/' | '^' => {
+                self.push_op(key);
+                false
+            }
+            '=' => {
+                if !self.expr_draft.trim().is_empty() {
+                    self.evaluate_expression_input()
+                } else {
+                    self.evaluate_pending()
+                }
+            }
+            'C' => {
+                self.clear_entry_or_all();
+                false
+            }
+            'S' => {
+                let cur = self.current_value();
+                if cur != 0.0 {
+                    self.display = format_f64(-cur);
+                }
+                false
+            }
+            '%' => {
+                self.display = format_f64(self.current_value() / 100.0);
+                self.fresh = true;
+                false
+            }
+            'B' => {
+                self.backspace();
+                false
+            }
+            _ => false,
+        }
+    }
+
+    fn clear_entry_or_all(&mut self) {
+        if self.clear_label() == "CE" {
+            self.display = "0".to_owned();
+            self.fresh = true;
+        } else {
+            self.acc = 0.0;
+            self.pending_op = None;
+            self.fresh = true;
+            self.display = "0".to_owned();
+            self.expr_line.clear();
+            self.expr_draft.clear();
+        }
+    }
+
+    pub(super) fn current_value(&self) -> f64 {
+        self.display.parse::<f64>().unwrap_or(0.0)
+    }
+
+    fn set_error(&mut self, msg: &str) {
+        self.display = "Error".to_owned();
+        self.status = Some((msg.to_owned(), true));
+        self.pending_op = None;
+        self.fresh = true;
+    }
+
+    fn push_digit(&mut self, d: char) {
+        if self.fresh || self.display == "0" || self.display == "Error" {
+            self.display = d.to_string();
+            self.fresh = false;
+        } else if self.display.len() < 18 {
+            self.display.push(d);
+        }
+    }
+
+    fn push_decimal(&mut self) {
+        if self.fresh || self.display == "Error" {
+            self.display = "0.".to_owned();
+            self.fresh = false;
+        } else if !self.display.contains('.') && self.display.len() < 17 {
+            self.display.push('.');
+        }
+    }
+
+    fn backspace(&mut self) {
+        if self.fresh || self.display == "Error" {
+            return;
+        }
+        self.display.pop();
+        if self.display.is_empty() || self.display == "-" {
+            self.display = "0".to_owned();
+            self.fresh = true;
+        }
+    }
+
+    fn push_op(&mut self, op: char) {
+        if self.display == "Error" {
+            self.display = "0".to_owned();
+        }
+        if let Some(prev) = self.pending_op
+            && !self.fresh
+        {
+            match apply_binop(self.acc, prev, self.current_value()) {
+                Ok(v) => {
+                    self.acc = v;
+                    self.display = format_f64(v);
+                }
+                Err(msg) => {
+                    self.set_error(msg);
+                    return;
+                }
+            }
+        } else {
+            self.acc = self.current_value();
+        }
+        self.pending_op = Some(op);
+        self.fresh = true;
+        self.expr_line = format!("{} {}", format_f64(self.acc), op_glyph(op));
+    }
+
+    fn evaluate_pending(&mut self) -> bool {
+        let Some(op) = self.pending_op else {
+            return false;
+        };
+        let lhs = self.acc;
+        let rhs = self.current_value();
+        let expr_label = format!("{} {} {}", format_f64(lhs), op_glyph(op), format_f64(rhs));
+        match apply_binop(lhs, op, rhs) {
+            Ok(v) => self.commit_result(&expr_label, v, false),
+            Err(msg) => {
+                self.set_error(msg);
+                false
+            }
+        }
+    }
+
+    pub(super) fn evaluate_expression_input(&mut self) -> bool {
+        let expr_text = self.expr_draft.trim().to_owned();
+        if expr_text.is_empty() {
+            return false;
+        }
+        let env = EvalEnv {
+            angle: self.angle,
+            ans: self.last_ans,
+            mem: self.memory,
+        };
+        match expr::eval(&expr_text, env) {
+            Ok(v) => self.commit_result(&expr_text, v, true),
+            Err(msg) => {
+                self.set_error(msg);
+                false
+            }
+        }
+    }
+
+    fn commit_result(&mut self, expr_label: &str, v: f64, clear_draft: bool) -> bool {
+        let res_str = format_f64(v);
+        self.expr_line = format!("{expr_label} =");
+        self.display = res_str.clone();
+        if clear_draft {
+            self.expr_draft.clear();
+        }
+        self.last_ans = v;
+        self.acc = v;
+        self.pending_op = None;
+        self.fresh = true;
+        self.push_history(expr_label, &res_str);
+        true
+    }
+
+    fn push_history(&mut self, expr: &str, result: &str) {
+        self.history.insert(
+            0,
+            HistoryEntry {
+                expr: expr.to_owned(),
+                result: result.to_owned(),
+            },
+        );
+        self.history.truncate(MAX_HISTORY);
+    }
+}
+
+fn apply_binop(lhs: f64, op: char, rhs: f64) -> Result<f64, &'static str> {
+    let res = match op {
+        '+' => lhs + rhs,
+        '-' => lhs - rhs,
+        '*' => lhs * rhs,
+        '/' => {
+            if rhs == 0.0 {
+                return Err("Division by zero");
+            }
+            lhs / rhs
+        }
+        '^' => lhs.powf(rhs),
+        _ => rhs,
+    };
+    if res.is_infinite() {
+        return Err("Overflow");
+    }
+    if !res.is_finite() {
+        return Err("Math domain error");
+    }
+    Ok(if res == 0.0 { 0.0 } else { res })
+}
+
+fn op_glyph(op: char) -> &'static str {
+    match op {
+        '+' => "+",
+        '-' => "−",
+        '*' => "×",
+        '/' => "÷",
+        '^' => "^",
+        _ => "",
+    }
+}

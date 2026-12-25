@@ -1,12 +1,12 @@
 id = "com.singularity.calculator"
 name = "Calculator"
-tagline = "Zero-permission calculator canvas widget with reactive number ports."
-description = "Lightweight pure no_std Rust WASM calculator canvas element featuring full arithmetic, keyboard input, v1-to-v2 state migration, and reactive input/result connector ports."
+tagline = "Floating HUD overlay calculator with Scientific mode, history tape, and Pin to Canvas."
+description = "Native floating HUD overlay calculator featuring Standard & Scientific modes, expression evaluation, memory registers (MC/MR/M+/M−/MS), persistent history tape via storage_kv, 1-click Copy, and Pin to Canvas."
 license = "MIT"
 trust_tier = "official"
 featured = true
-categories = ["productivity", "canvas_elements"]
-tags = ["calculator", "math", "widget", "ports"]
+categories = ["productivity", "hud_panels", "utilities"]
+tags = ["calculator", "math", "scientific", "overlay"]
 icon = "registry/icons/com.singularity.calculator.svg"
 repository = "https://github.com/hijacked-studio/Singularity-Plugins"
 homepage = "https://github.com/hijacked-studio/Singularity-Plugins"
@@ -21,6 +21,16 @@ published_at_unix = 1798149600
 changelog = "Initial official Vault release (moved from built-in)."
 source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
 source_commit = "1eb59a893c8e3cc007a4ce7badcabb3d5d8eb063"
+source_subdir = "plugins/calculator"
+build_kind = "rust_wasm"
+platforms = ["desktop", "web", "android"]
+
+[[releases]]
+version = "2.0.0"
+published_at_unix = 1798215287
+changelog = "Converted Calculator from canvas element to native floating HUD overlay (Alt+C) with Standard & Scientific modes, expression evaluation, memory registers (MC/MR/M+/M-/MS), persistent history tape (storage_kv), 1-click Copy, and Pin to Canvas."
+source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
+source_commit = "3e91b2a718e59315bb607b220444b37bfe142817"
 source_subdir = "plugins/calculator"
 build_kind = "rust_wasm"
 platforms = ["desktop", "web", "android"]
