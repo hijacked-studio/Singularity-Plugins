@@ -1,4 +1,3 @@
-use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -6,9 +5,11 @@ use std::path::{Path, PathBuf};
 use crate::crypto::{compute_key_id, decode_hex_fixed};
 use crate::schema::{
     KeysFile, MAX_PLUGIN_ID_BYTES, MAX_VAULT_CATEGORIES, MAX_VAULT_CHANGELOG_BYTES,
-    MAX_VAULT_ICON_BYTES, MAX_VAULT_PLUGINS, MAX_VAULT_RELEASES_PER_PLUGIN, MAX_VAULT_REVOCATIONS,
-    MAX_VAULT_TAGS, MAX_VAULT_TEXT_FIELD_BYTES, PluginRegistryFile, RevocationsFile,
+    MAX_VAULT_ICON_BYTES, MAX_VAULT_PLUGINS, MAX_VAULT_RELEASES_PER_PLUGIN,
+    MAX_VAULT_REVOCATION_REASON_BYTES, MAX_VAULT_REVOCATIONS, MAX_VAULT_TAGS,
+    MAX_VAULT_TEXT_FIELD_BYTES, PluginRegistryFile, RevocationsFile,
 };
+pub(crate) use crate::semver_range::{compare_semver, is_valid_semver, is_valid_semver_range};
 
 #[derive(Debug, Clone)]
 pub(crate) struct LoadedRegistry {
@@ -132,10 +133,14 @@ fn validate_revocations(rev: &RevocationsFile) -> Result<(), String> {
     }
     for r in &rev.revoked {
         validate_identifier(&r.plugin_id, MAX_PLUGIN_ID_BYTES)?;
-        if r.version != "*" && !is_valid_semver(&r.version) {
-            return Err(format!("invalid revocation version '{}'", r.version));
+        if !is_valid_semver_range(&r.version) {
+            return Err(format!("invalid revocation version range '{}'", r.version));
         }
-        validate_non_empty_bounded(&r.reason, 512, "revocation.reason")?;
+        validate_non_empty_bounded(
+            &r.reason,
+            MAX_VAULT_REVOCATION_REASON_BYTES,
+            "revocation.reason",
+        )?;
     }
     Ok(())
 }
@@ -338,60 +343,4 @@ fn validate_non_empty_bounded(value: &str, max_bytes: usize, label: &str) -> Res
         return Err(format!("{label} must be 1..={max_bytes} bytes"));
     }
     Ok(())
-}
-
-pub(crate) fn is_valid_semver(raw: &str) -> bool {
-    parse_semver(raw).is_some()
-}
-
-pub(crate) fn compare_semver(a: &str, b: &str) -> Option<Ordering> {
-    let pa = parse_semver(a)?;
-    let pb = parse_semver(b)?;
-    let ord = (pa.major, pa.minor, pa.patch).cmp(&(pb.major, pb.minor, pb.patch));
-    if ord != Ordering::Equal {
-        return Some(ord);
-    }
-    Some(match (pa.pre, pb.pre) {
-        (None, None) => Ordering::Equal,
-        (Some(_), None) => Ordering::Less,
-        (None, Some(_)) => Ordering::Greater,
-        (Some(x), Some(y)) => x.cmp(y),
-    })
-}
-
-struct ParsedSemver<'a> {
-    major: u64,
-    minor: u64,
-    patch: u64,
-    pre: Option<&'a str>,
-}
-
-fn parse_semver(raw: &str) -> Option<ParsedSemver<'_>> {
-    let t = raw.trim().strip_prefix('v').unwrap_or_else(|| raw.trim());
-    let no_build = t.split('+').next().unwrap_or(t);
-    let (core, pre) = match no_build.split_once('-') {
-        Some((c, p)) if !p.is_empty() => (c, Some(p)),
-        Some(_) => return None,
-        None => (no_build, None),
-    };
-    let mut parts = core.split('.');
-    let major = parts.next()?.parse::<u64>().ok()?;
-    let minor = parts.next()?.parse::<u64>().ok()?;
-    let patch = parts.next()?.parse::<u64>().ok()?;
-    if parts.next().is_some() {
-        return None;
-    }
-    if let Some(p) = pre
-        && !p
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
-    {
-        return None;
-    }
-    Some(ParsedSemver {
-        major,
-        minor,
-        patch,
-        pre,
-    })
 }

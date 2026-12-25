@@ -1,12 +1,20 @@
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
 use super::checkout::{checkout_source, remove_dir_if_exists};
 use crate::crypto::{sha256_hex, verify_vault_index_signature};
-use crate::schema::{KeysFile, MAX_VAULT_INDEX_BYTES, VaultIndex, VaultPluginEntry};
+use crate::schema::{
+    KeysFile, MAX_PLUGIN_ID_BYTES, MAX_VAULT_CAPABILITY_KEY_BYTES, MAX_VAULT_CAPABILITY_PREVIEWS,
+    MAX_VAULT_CAPABILITY_SUMMARY_BYTES, MAX_VAULT_INDEX_BYTES, MAX_VAULT_PLUGINS,
+    MAX_VAULT_REVOCATION_REASON_BYTES, MAX_VAULT_REVOCATIONS, VAULT_INDEX_SCHEMA_VERSION,
+    VaultIndex, VaultPluginEntry, VaultReleaseEntry,
+};
 use crate::splugin::{build_and_pack_plugin, inspect_and_verify_splugin};
-use crate::validate::{load_and_validate_registry, validate_svg_icon};
+use crate::validate::{
+    is_valid_semver_range, load_and_validate_registry, validate_identifier, validate_svg_icon,
+};
 
 pub(crate) fn verify_site(
     site_dir: &Path,
@@ -43,6 +51,7 @@ pub(crate) fn verify_site(
     if index.sequence != env.sequence {
         return Err("index.json sequence mismatch".to_owned());
     }
+    validate_index_metadata(&index)?;
     let mut pkg_count = 0usize;
     for plugin in &index.plugins {
         pkg_count += verify_plugin_packages(site_dir, plugin, &trusted)?;
@@ -54,6 +63,92 @@ pub(crate) fn verify_site(
         index.plugins.len(),
         pkg_count
     ))
+}
+
+fn validate_index_metadata(index: &VaultIndex) -> Result<(), String> {
+    if index.schema_version != VAULT_INDEX_SCHEMA_VERSION {
+        return Err(format!(
+            "unsupported vault schema_version {} (expected {VAULT_INDEX_SCHEMA_VERSION})",
+            index.schema_version
+        ));
+    }
+    if index.plugins.len() > MAX_VAULT_PLUGINS {
+        return Err(format!(
+            "plugin count {} exceeds {MAX_VAULT_PLUGINS}",
+            index.plugins.len()
+        ));
+    }
+    let mut seen_ids = BTreeSet::new();
+    for plugin in &index.plugins {
+        if !seen_ids.insert(plugin.id.as_str()) {
+            return Err(format!("duplicate plugin id '{}' in index.json", plugin.id));
+        }
+    }
+    if index.revoked.len() > MAX_VAULT_REVOCATIONS {
+        return Err(format!(
+            "revocation count {} exceeds {MAX_VAULT_REVOCATIONS}",
+            index.revoked.len()
+        ));
+    }
+    for rev in &index.revoked {
+        validate_identifier(&rev.plugin_id, MAX_PLUGIN_ID_BYTES)?;
+        if !is_valid_semver_range(&rev.version) {
+            return Err(format!(
+                "invalid revocation version range '{}' for '{}'",
+                rev.version, rev.plugin_id
+            ));
+        }
+        if rev.reason.trim().is_empty() || rev.reason.len() > MAX_VAULT_REVOCATION_REASON_BYTES {
+            return Err(format!(
+                "revocation.reason for '{}' must be 1..={MAX_VAULT_REVOCATION_REASON_BYTES} bytes",
+                rev.plugin_id
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_release_metadata(plugin_id: &str, rel: &VaultReleaseEntry) -> Result<(), String> {
+    let expected_path = format!("packages/{plugin_id}/{}.splugin", rel.version);
+    if rel.archive_path != expected_path {
+        return Err(format!(
+            "archive_path '{}' must equal '{expected_path}'",
+            rel.archive_path
+        ));
+    }
+    if rel.platforms.is_empty() {
+        return Err(format!(
+            "release '{plugin_id}@{}' must declare at least one platform",
+            rel.version
+        ));
+    }
+    if rel.capabilities.len() > MAX_VAULT_CAPABILITY_PREVIEWS {
+        return Err(format!(
+            "release '{plugin_id}@{}' capability preview count exceeds {MAX_VAULT_CAPABILITY_PREVIEWS}",
+            rel.version
+        ));
+    }
+    for cap in &rel.capabilities {
+        if cap.key.trim().is_empty() || cap.key.len() > MAX_VAULT_CAPABILITY_KEY_BYTES {
+            return Err(format!(
+                "capability key for '{plugin_id}@{}' must be 1..={MAX_VAULT_CAPABILITY_KEY_BYTES} bytes",
+                rel.version
+            ));
+        }
+        if cap.summary.trim().is_empty() || cap.summary.len() > MAX_VAULT_CAPABILITY_SUMMARY_BYTES {
+            return Err(format!(
+                "capability summary for '{plugin_id}@{}' must be 1..={MAX_VAULT_CAPABILITY_SUMMARY_BYTES} bytes",
+                rel.version
+            ));
+        }
+        if !matches!(cap.risk.as_str(), "Low" | "Medium" | "High") {
+            return Err(format!(
+                "invalid capability risk '{}' (expected Low/Medium/High)",
+                cap.risk
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn verify_plugin_packages(
@@ -68,6 +163,7 @@ fn verify_plugin_packages(
     }
     let mut count = 0usize;
     for rel in &plugin.releases {
+        validate_release_metadata(&plugin.id, rel)?;
         let bytes = fs::read(site_dir.join(&rel.archive_path))
             .map_err(|e| format!("read '{}': {e}", rel.archive_path))?;
         if bytes.len() as u64 != rel.archive_bytes {
@@ -106,7 +202,12 @@ pub(crate) fn pr_audit(
         for rel in &entry.releases {
             let src = checkout_source(repo_root, rel, work_dir)?;
             let (manifest, archive) = build_and_pack_plugin(&src, rel.build_kind, None)?;
-            if manifest.id != entry.id || manifest.version != rel.version {
+            let info = inspect_and_verify_splugin(&archive, &[])?;
+            if manifest.id != entry.id
+                || manifest.version != rel.version
+                || info.manifest.id != entry.id
+                || info.manifest.version != rel.version
+            {
                 return Err(format!(
                     "manifest mismatch: expected {}@{}, got {}@{}",
                     entry.id, rel.version, manifest.id, manifest.version

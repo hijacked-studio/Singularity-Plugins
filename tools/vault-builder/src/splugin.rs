@@ -12,9 +12,10 @@ use crate::crypto::{
 };
 use crate::schema::{
     BuildKind, MAX_ARCHIVE_BYTES, MAX_ARCHIVE_ENTRIES, MAX_ASSET_BYTES, MAX_MANIFEST_BYTES,
-    MAX_TOTAL_EXTRACTED_BYTES, MAX_VAULT_CAPABILITY_PREVIEWS, MAX_WASM_BYTES, PluginManifest,
-    VaultCapabilityPreview, VaultSurfaceFlags, VerifiedPackageInfo,
+    MAX_TOTAL_EXTRACTED_BYTES, MAX_WASM_BYTES, PluginManifest, VerifiedPackageInfo,
+    validate_manifest,
 };
+use crate::zip_dedup::reject_duplicate_zip_entries;
 
 const WASM_MAGIC: &[u8; 4] = b"\0asm";
 
@@ -33,6 +34,7 @@ pub(crate) fn build_and_pack_plugin(
         std::str::from_utf8(&manifest_raw).map_err(|_| "manifest.toml is not UTF-8".to_owned())?;
     let manifest: PluginManifest =
         toml::from_str(manifest_str).map_err(|e| format!("parse manifest.toml: {e}"))?;
+    validate_manifest(&manifest)?;
 
     let assets = collect_assets(&source_dir.join("assets"))?;
     let wasm_bytes = match build_kind {
@@ -224,6 +226,7 @@ fn extract_archive_entries(raw_bytes: &[u8]) -> Result<ExtractedArchive, String>
     if raw_bytes.len() > MAX_ARCHIVE_BYTES {
         return Err(format!("archive exceeds {MAX_ARCHIVE_BYTES} bytes"));
     }
+    reject_duplicate_zip_entries(raw_bytes)?;
     let mut zip = ZipArchive::new(Cursor::new(raw_bytes))
         .map_err(|e| format!("malformed zip archive: {e}"))?;
     if zip.len() > MAX_ARCHIVE_ENTRIES {
@@ -293,6 +296,19 @@ pub(crate) fn inspect_and_verify_splugin(
         .map_err(|_| "manifest.toml is not UTF-8".to_owned())?;
     let manifest: PluginManifest =
         toml::from_str(manifest_str).map_err(|e| format!("invalid manifest.toml: {e}"))?;
+    validate_manifest(&manifest)?;
+    if !extracted.wasm_bytes.is_empty() && manifest.script_entry.is_some() {
+        return Err("archive cannot contain both plugin.wasm and script_entry".to_owned());
+    }
+    if let Some(entry) = manifest.script_entry.as_deref() {
+        let src = extracted
+            .assets
+            .get(entry)
+            .ok_or_else(|| format!("missing script_entry asset '{entry}'"))?;
+        if std::str::from_utf8(src).is_err() {
+            return Err(format!("script_entry '{entry}' is not valid UTF-8"));
+        }
+    }
     if !extracted.wasm_bytes.is_empty() && !extracted.wasm_bytes.starts_with(WASM_MAGIC) {
         return Err("plugin.wasm missing \\0asm header".to_owned());
     }
@@ -318,32 +334,6 @@ pub(crate) fn inspect_and_verify_splugin(
         signer_key_id,
         signer_trusted,
     })
-}
-
-pub(crate) fn extract_surface_flags(m: &PluginManifest) -> VaultSurfaceFlags {
-    VaultSurfaceFlags {
-        elements: m.elements.len() as u16,
-        hud_panels: m.hud_panels.len() as u16,
-        canvas_tools: m.canvas_tools.len() as u16,
-        importers: m.importers.len() as u16,
-        exporters: m.exporters.len() as u16,
-        url_unfurlers: m.url_unfurlers.len() as u16,
-        mcp_tools: m.mcp_tools.len() as u16,
-        actions: m.actions.len() as u16,
-        script_based: m.script_entry.is_some(),
-    }
-}
-
-pub(crate) fn extract_capability_previews(m: &PluginManifest) -> Vec<VaultCapabilityPreview> {
-    m.capabilities
-        .iter()
-        .take(MAX_VAULT_CAPABILITY_PREVIEWS)
-        .map(|cap| VaultCapabilityPreview {
-            key: cap.canonical_key().to_owned(),
-            risk: cap.risk_label().to_owned(),
-            summary: cap.describe(),
-        })
-        .collect()
 }
 
 pub(crate) fn validate_archive_entry_name(name: &str) -> Result<(), String> {

@@ -193,7 +193,8 @@ export type PluginHostLifecycleEvent =
   | { type: 'theme_changed'; preset_id: string; is_dark: boolean }
   | { type: 'viewport_changed'; x: number; y: number; zoom: number; width: number; height: number }
   | { type: 'layers_changed'; layers: PluginLayerSummary[] }
-  | { type: 'plugin_message'; from_plugin_id: string; channel: string; payload: unknown };
+  | { type: 'plugin_message'; from_plugin_id: string; channel: string; payload: unknown }
+  | { type: 'host_reply'; reply: PluginPanelInputEvent };
 
 export interface PluginStateMigrationResult {
   state: Record<string, unknown>;

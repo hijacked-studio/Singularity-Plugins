@@ -153,10 +153,79 @@
       const catsEl = document.getElementById('cats');
       const searchEl = document.getElementById('search');
       let plugins = [];
+      let revocations = [];
       let activeCat = 'all';
 
       const fmtDate = (unix) => new Date(unix * 1000).toISOString().slice(0, 10);
       const fmtBytes = (b) => b < 1024 ? b + ' B' : (b / 1024).toFixed(1) + ' KiB';
+
+      function parseSemver(raw) {
+        const t = String(raw || '').trim().replace(/^v/, '').split('+')[0];
+        const dash = t.indexOf('-');
+        const core = dash >= 0 ? t.slice(0, dash) : t;
+        const pre = dash >= 0 ? t.slice(dash + 1) : null;
+        if (dash >= 0 && (!pre || !/^[0-9A-Za-z.-]+$/.test(pre))) return null;
+        const parts = core.split('.');
+        if (parts.length !== 3 || !parts.every((p) => /^\d+$/.test(p))) return null;
+        return { major: BigInt(parts[0]), minor: BigInt(parts[1]), patch: BigInt(parts[2]), pre };
+      }
+
+      function cmpSemver(a, b) {
+        if (a.major !== b.major) return a.major < b.major ? -1 : 1;
+        if (a.minor !== b.minor) return a.minor < b.minor ? -1 : 1;
+        if (a.patch !== b.patch) return a.patch < b.patch ? -1 : 1;
+        if (a.pre === b.pre) return 0;
+        if (a.pre === null) return 1;
+        if (b.pre === null) return -1;
+        return a.pre < b.pre ? -1 : 1;
+      }
+
+      function matchClause(raw, cand) {
+        const c = raw.trim();
+        if (!c) return false;
+        let op = '=', rest = c;
+        for (const p of ['>=', '<=', '>', '<', '=', '^', '~']) {
+          if (c.startsWith(p)) { op = p; rest = c.slice(p.length); break; }
+        }
+        const target = parseSemver(rest);
+        if (!target) return false;
+        const ord = cmpSemver(cand, target);
+        if (op === '=') return ord === 0;
+        if (op === '<') return ord < 0;
+        if (op === '<=') return ord <= 0;
+        if (op === '>') return ord > 0;
+        if (op === '>=') return ord >= 0;
+        if (ord < 0) return false;
+        let up;
+        if (op === '^') {
+          up = target.major > 0n ? [target.major + 1n, 0n, 0n]
+            : target.minor > 0n ? [0n, target.minor + 1n, 0n]
+            : [0n, 0n, target.patch + 1n];
+        } else {
+          up = [target.major, target.minor + 1n, 0n];
+        }
+        if (cand.major !== up[0]) return cand.major < up[0];
+        if (cand.minor !== up[1]) return cand.minor < up[1];
+        return cand.patch < up[2];
+      }
+
+      function matchRange(spec, version) {
+        const cand = parseSemver(version);
+        const s = String(spec || '');
+        if (!cand || !s || s.trim() !== s || s.length > 128) return false;
+        if (s === '*') return true;
+        const parts = s.split(',');
+        return parts.length <= 8 && parts.every((part) => matchClause(part, cand));
+      }
+
+      function matchRevocation(pluginId, version) {
+        let best = null;
+        for (const rev of revocations) {
+          if (rev.plugin_id !== pluginId || !matchRange(rev.version, version)) continue;
+          if (!best || (rev.severity === 'block' && best.severity !== 'block')) best = rev;
+        }
+        return best;
+      }
 
       function esc(s) {
         return String(s || '').replace(/[&<>"']/g, (c) => ({
@@ -178,9 +247,18 @@
         }
         gridEl.innerHTML = filtered.map((p) => {
           const rel = p.releases[p.releases.length - 1];
+          const rev = matchRevocation(p.id, rel.version);
+          const revBadge = rev
+            ? (rev.severity === 'block'
+              ? `<span class="badge high">Blocked: ${esc(rev.reason)}</span>`
+              : `<span class="badge medium">Warning: ${esc(rev.reason)}</span>`)
+            : '';
           const caps = (rel.capabilities || []).map((c) =>
             `<span class="badge ${esc(c.risk.toLowerCase())}">${esc(c.key)} (${esc(c.risk)})</span>`
           ).join('');
+          const action = rev && rev.severity === 'block'
+            ? '<span class="badge high">Blocked (revoked)</span>'
+            : `<a href="${esc(rel.archive_path)}" download>Download .splugin</a>`;
           const icon = p.icon_path ? `<img class="icon" src="${esc(p.icon_path)}" alt="" />` : '';
           return `<article class="card">
             <div class="card-top">
@@ -192,13 +270,14 @@
             </div>
             <p class="tagline">${esc(p.tagline)}</p>
             <div class="badges">
+              ${revBadge}
               <span class="badge official">${p.trust_tier === 'official' ? 'Official' : 'Verified'}</span>
               <span class="badge">${p.surfaces && p.surfaces.script_based ? 'QuickJS' : 'Rust WASM'}</span>
               ${caps || '<span class="badge low">Zero permissions</span>'}
             </div>
             <div class="footer">
               <span>${fmtBytes(rel.archive_bytes)} · API ${rel.api_version.major}.${rel.api_version.minor}.${rel.api_version.patch}</span>
-              <a href="${esc(rel.archive_path)}" download>Download .splugin</a>
+              ${action}
             </div>
           </article>`;
         }).join('');
@@ -212,6 +291,7 @@
         const sig = await sigRes.json();
         const idx = await idxRes.json();
         plugins = idx.plugins || [];
+        revocations = idx.revoked || [];
         metaEl.innerHTML = `
           <span class="pill">seq ${esc(sig.sequence)}</span>
           <span class="pill">key_id ${esc(sig.key_id)}</span>

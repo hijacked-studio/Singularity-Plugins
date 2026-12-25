@@ -10,7 +10,10 @@ pub(crate) enum BoardReadScope {
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub(crate) struct SecretSlotBinding {
+    pub(crate) slot_id: String,
     pub(crate) domain: String,
+    pub(crate) header_name: String,
+    pub(crate) header_prefix: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -168,4 +171,59 @@ impl PluginCapability {
             }
         }
     }
+}
+
+pub(crate) fn extract_surface_flags(m: &super::PluginManifest) -> super::VaultSurfaceFlags {
+    super::VaultSurfaceFlags {
+        elements: m.elements.len() as u16,
+        hud_panels: m.hud_panels.len() as u16,
+        canvas_tools: m.canvas_tools.len() as u16,
+        importers: m.importers.len() as u16,
+        exporters: m.exporters.len() as u16,
+        url_unfurlers: m.url_unfurlers.len() as u16,
+        mcp_tools: m.mcp_tools.len() as u16,
+        actions: m.actions.len() as u16,
+        script_based: m.script_entry.is_some(),
+    }
+}
+
+pub(crate) fn extract_capability_previews(
+    m: &super::PluginManifest,
+) -> Vec<super::VaultCapabilityPreview> {
+    m.capabilities
+        .iter()
+        .take(super::MAX_VAULT_CAPABILITY_PREVIEWS)
+        .map(|cap| super::VaultCapabilityPreview {
+            key: cap.canonical_key().to_owned(),
+            risk: cap.risk_label().to_owned(),
+            summary: truncate_utf8_with_ellipsis(
+                &cap.describe(),
+                super::MAX_VAULT_CAPABILITY_SUMMARY_BYTES,
+            ),
+        })
+        .collect()
+}
+
+pub(crate) fn truncate_utf8_with_ellipsis(s: &str, max_bytes: usize) -> String {
+    if s.len() <= max_bytes {
+        return s.to_owned();
+    }
+    const ELLIPSIS: &str = "...";
+    if max_bytes <= ELLIPSIS.len() {
+        let mut end = max_bytes;
+        // BOUNDED: end decrements toward 0 until hitting a valid UTF-8 boundary
+        while end > 0 && !s.is_char_boundary(end) {
+            end -= 1;
+        }
+        return s.get(..end).unwrap_or("").to_owned();
+    }
+    let mut end = max_bytes - ELLIPSIS.len();
+    // BOUNDED: end decrements toward 0 until hitting a valid UTF-8 boundary
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    let mut out = String::with_capacity(end + ELLIPSIS.len());
+    out.push_str(s.get(..end).unwrap_or(""));
+    out.push_str(ELLIPSIS);
+    out
 }
