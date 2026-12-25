@@ -9,7 +9,7 @@ use crate::schema::{
     MAX_VAULT_REVOCATION_REASON_BYTES, MAX_VAULT_REVOCATIONS, MAX_VAULT_TAGS,
     MAX_VAULT_TEXT_FIELD_BYTES, PluginRegistryFile, RevocationsFile,
 };
-pub(crate) use crate::semver_range::{compare_semver, is_valid_semver, is_valid_semver_range};
+pub(crate) use crate::semver_range::{compare_semver, is_valid_semver_range};
 
 #[derive(Debug, Clone)]
 pub(crate) struct LoadedRegistry {
@@ -201,13 +201,13 @@ fn validate_release_entries(entry: &PluginRegistryFile) -> Result<(), String> {
     }
     let mut seen_vers = BTreeSet::new();
     for rel in &entry.releases {
-        if !is_valid_semver(&rel.version) {
+        let Some(parsed) = crate::semver_range::ParsedSemver::parse(&rel.version) else {
             return Err(format!(
                 "invalid semver '{}' for '{}'",
                 rel.version, entry.id
             ));
-        }
-        if !seen_vers.insert(rel.version.as_str()) {
+        };
+        if !seen_vers.insert(parsed.canonical_key()) {
             return Err(format!(
                 "duplicate version '{}' for '{}'",
                 rel.version, entry.id
@@ -251,10 +251,23 @@ pub(crate) fn validate_svg_icon(bytes: &[u8], label: &str) -> Result<(), String>
         }
     }
     let bytes_l = lower.as_bytes();
+    let mut in_tag = false;
     for i in 0..bytes_l.len().saturating_sub(3) {
+        let b = bytes_l[i];
+        if b == b'<' {
+            in_tag = true;
+            continue;
+        }
+        if b == b'>' {
+            in_tag = false;
+            continue;
+        }
+        if !in_tag {
+            continue;
+        }
         let prev = if i == 0 { b' ' } else { bytes_l[i - 1] };
-        if matches!(prev, b' ' | b'\t' | b'\n' | b'\r')
-            && bytes_l[i] == b'o'
+        if matches!(prev, b' ' | b'\t' | b'\n' | b'\r' | b'/')
+            && b == b'o'
             && bytes_l[i + 1] == b'n'
             && bytes_l[i + 2].is_ascii_alphabetic()
         {
@@ -264,7 +277,7 @@ pub(crate) fn validate_svg_icon(bytes: &[u8], label: &str) -> Result<(), String>
                 j += 1;
             }
             // BOUNDED: j increments by 1 up to bytes_l.len()
-            while j < bytes_l.len() && matches!(bytes_l[j], b' ' | b'\t') {
+            while j < bytes_l.len() && matches!(bytes_l[j], b' ' | b'\t' | b'\n' | b'\r') {
                 j += 1;
             }
             if bytes_l.get(j) == Some(&b'=') {

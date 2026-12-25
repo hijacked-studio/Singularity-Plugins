@@ -23,7 +23,7 @@ pub use json::{
     JsonWriter, json_escape_into, json_extract_bool, json_extract_f32, json_extract_i64,
     json_extract_str, json_extract_str_unescaped, json_extract_u32, json_extract_u64,
 };
-pub use logging::{LogLevel, log_debug, log_error, log_info, log_warn};
+pub use logging::{LogLevel, log_debug, log_error, log_info, log_warn, now_ms, random_u64};
 pub use protocol::{
     BoardOp, ConflictResolutionChoice, ConnectElementsSpec, ElementEventResultBuilder,
     FsPickReadSpec, HostRequest, HttpStreamStartSpec, MarkdownNoteCardSpec, MindmapBranchSpec,

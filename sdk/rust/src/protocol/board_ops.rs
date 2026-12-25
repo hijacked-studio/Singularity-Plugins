@@ -51,10 +51,11 @@ impl BoardOp {
         w.begin_object()
             .field_str("kind", "update_element")
             .field_u64("element_id", element_id);
-        let trimmed = fields_json
-            .trim()
-            .trim_start_matches('{')
-            .trim_end_matches('}')
+        let trimmed = fields_json.trim();
+        let trimmed = trimmed
+            .strip_prefix('{')
+            .and_then(|s| s.strip_suffix('}'))
+            .unwrap_or(trimmed)
             .trim();
         if !trimmed.is_empty() {
             w.field_raw_obj_tail(trimmed);

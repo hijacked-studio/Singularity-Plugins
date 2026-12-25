@@ -73,7 +73,7 @@ export interface PluginFallbackSummary {
   title: string;
   subtitle?: string;
   searchable_text?: string;
-  accent_color?: [number, number, number, number] | null;
+  accent_color?: { readonly r: number; readonly g: number; readonly b: number; readonly a: number } | null;
   preview_blob_ref?: string | null;
 }
 
@@ -219,13 +219,19 @@ export interface PluginPanelOutcome {
   host_requests?: PluginHostRequest[];
 }
 
-export interface PluginWorldEventOutcome {
+export interface PluginActionOutcome {
   handled: boolean;
   undo_label?: string;
   ops?: PluginBoardOp[];
   open_panel_id?: string;
   focus_element_id?: PluginIdValue;
   notice?: string;
+}
+
+export interface PluginWorldEventOutcome {
+  handled: boolean;
+  undo_label?: string;
+  ops?: PluginBoardOp[];
   host_requests?: PluginHostRequest[];
 }
 
@@ -244,7 +250,7 @@ export interface SingularityPluginHandlers {
   onExportBoard?(request: Record<string, unknown>): Record<string, unknown>;
   onUnfurlUrl?(request: Record<string, unknown>): Record<string, unknown>;
   onMcpToolCall?(request: Record<string, unknown>): Record<string, unknown>;
-  onActionTriggered?(request: Record<string, unknown>): PluginWorldEventOutcome;
+  onActionTriggered?(request: Record<string, unknown>): PluginActionOutcome;
   onElementChanged?(event: Record<string, unknown>): PluginWorldEventOutcome;
   onSelectionChanged?(event: Record<string, unknown>): PluginWorldEventOutcome;
   onConnectorChanged?(event: Record<string, unknown>): PluginWorldEventOutcome;

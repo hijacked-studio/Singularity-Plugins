@@ -11,5 +11,5 @@
     "singularity-plugin-sdk.d.ts",
     "singularity-plugin-global.d.ts"
   ],
-  "license": "MIT"
+  "license": "LicenseRef-Proprietary"
 }

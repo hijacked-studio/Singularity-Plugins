@@ -74,18 +74,21 @@ fn advance_cd_entry(raw: &[u8], pos: usize) -> Result<CdEntry<'_>, String> {
     Ok(CdEntry { name, next_pos })
 }
 
-/// Rejects duplicate ZIP central-directory filenames before `zip::ZipArchive` can silently
-/// deduplicate them into its internal map (preventing parser-differential archive smuggling).
+/// Rejects duplicate ZIP central-directory filenames, ZIP64 structures, trailing bytes, and
+/// prepended-junk decoy central directories before `zip::ZipArchive` can silently deduplicate
+/// entries (preventing parser-differential archive smuggling).
 pub(crate) fn reject_duplicate_zip_entries(raw: &[u8]) -> Result<(), String> {
-    let Some(eocd) = locate_eocd(raw) else {
-        return Ok(());
-    };
+    let eocd = locate_eocd(raw)
+        .ok_or_else(|| "missing or malformed zip EOCD / trailing bytes".to_owned())?;
+    if eocd >= 20 && raw.get(eocd - 20..eocd - 16) == Some(b"PK\x06\x07") {
+        return Err("zip64 archives are not supported".to_owned());
+    }
     let (Some(total), Some(cd_size), Some(cd_off)) = (
         eocd.checked_add(10).and_then(|o| read_u16_le(raw, o)),
         eocd.checked_add(12).and_then(|o| read_u32_le(raw, o)),
         eocd.checked_add(16).and_then(|o| read_u32_le(raw, o)),
     ) else {
-        return Ok(());
+        return Err("truncated zip EOCD header".to_owned());
     };
     if total == u16::MAX || cd_size == u32::MAX || cd_off == u32::MAX {
         return Err("zip64 archives are not supported".to_owned());
@@ -95,9 +98,15 @@ pub(crate) fn reject_duplicate_zip_entries(raw: &[u8]) -> Result<(), String> {
             "archive entry count {total} exceeds cap {MAX_ARCHIVE_ENTRIES}"
         ));
     }
-    let mut seen = HashSet::with_capacity(usize::from(total));
-    let mut pos =
+    let cd_start =
         usize::try_from(cd_off).map_err(|_| "zip central directory offset overflow".to_owned())?;
+    let cd_len =
+        usize::try_from(cd_size).map_err(|_| "zip central directory size overflow".to_owned())?;
+    if cd_start.checked_add(cd_len) != Some(eocd) {
+        return Err("zip central directory offset does not align with EOCD".to_owned());
+    }
+    let mut seen = HashSet::with_capacity(usize::from(total));
+    let mut pos = cd_start;
     for _ in 0..total {
         let entry = advance_cd_entry(raw, pos)?;
         if !seen.insert(entry.name) {
@@ -108,5 +117,51 @@ pub(crate) fn reject_duplicate_zip_entries(raw: &[u8]) -> Result<(), String> {
         }
         pos = entry.next_pos;
     }
+    if pos != eocd {
+        return Err("trailing unparsed bytes in zip central directory".to_owned());
+    }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::reject_duplicate_zip_entries;
+    use std::io::{Cursor, Write};
+    use zip::write::SimpleFileOptions;
+    use zip::{CompressionMethod, ZipWriter};
+
+    fn make_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut cursor = Cursor::new(Vec::new());
+        {
+            let mut w = ZipWriter::new(&mut cursor);
+            let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+            for (name, data) in entries {
+                w.start_file(*name, opts).unwrap();
+                w.write_all(data).unwrap();
+            }
+            w.finish().unwrap();
+        }
+        cursor.into_inner()
+    }
+
+    #[test]
+    fn rejects_trailing_bytes_zip64_locator_and_decoy_cd() {
+        let valid = make_zip(&[("manifest.toml", b"id = \"a\"")]);
+        assert!(reject_duplicate_zip_entries(&valid).is_ok());
+
+        let mut trailing = valid.clone();
+        trailing.extend_from_slice(b"junk");
+        assert!(reject_duplicate_zip_entries(&trailing).is_err());
+
+        let mut zip64 = valid.clone();
+        let eocd = zip64.len() - 22;
+        let mut loc = vec![0u8; 20];
+        loc[..4].copy_from_slice(b"PK\x06\x07");
+        zip64.splice(eocd..eocd, loc);
+        assert!(reject_duplicate_zip_entries(&zip64).is_err());
+
+        let mut decoy = make_zip(&[("manifest.toml", b"id = \"decoy\"")]);
+        decoy.extend_from_slice(&valid);
+        assert!(reject_duplicate_zip_entries(&decoy).is_err());
+    }
 }

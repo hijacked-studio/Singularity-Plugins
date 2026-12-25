@@ -12,7 +12,7 @@ mod tool;
 use std::alloc::{Layout, alloc, dealloc};
 use std::cell::RefCell;
 
-use json::{contains_bytes, extract_f64, extract_str, push_f64, push_json_escaped};
+use json::{contains_bytes, extract_f64, extract_str, extract_u64, push_f64, push_json_escaped};
 use spdl::{encode_chart_spdl, region_clear, region_toggle_mode};
 use state::{ChartMode, ChartState};
 
@@ -177,9 +177,8 @@ fn handle_action_triggered(req_bytes: &[u8], out: &mut Vec<u8>) {
         out.extend_from_slice(b"{\"handled\":false}");
         return;
     }
-    let target_id = extract_f64(req_bytes, b"\"target_element_id\"")
-        .or_else(|| extract_f64(req_bytes, b"\"element_id\""))
-        .map(|n| n as u64)
+    let target_id = extract_u64(req_bytes, b"\"target_element_id\"")
+        .or_else(|| extract_u64(req_bytes, b"\"element_id\""))
         .filter(|&id| id != 0);
     let Some(elem_id) = target_id else {
         out.extend_from_slice(b"{\"handled\":false}");

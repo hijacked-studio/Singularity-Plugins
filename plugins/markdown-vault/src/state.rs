@@ -149,6 +149,10 @@ impl VaultState {
         let Some(kind) = ev.get("type").and_then(Json::as_str) else {
             return "{}".to_owned();
         };
+        if self.pending_open_daily && kind != "mount" && !self.files.is_empty() {
+            self.pending_open_daily = false;
+            return self.open_daily_note();
+        }
         match kind {
             "mount" => {
                 self.today_iso = ev
