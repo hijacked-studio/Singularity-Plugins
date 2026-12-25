@@ -109,3 +109,74 @@ fn svg_sanitizer_and_commit_sha_validation() {
     assert!(validate_lower_hex("0123456789abcdef0123456789abcdef01234567", 40, "sha").is_ok());
     assert!(validate_lower_hex("main", 40, "sha").is_err());
 }
+
+#[test]
+fn build_site_uses_surfaces_from_latest_semver_release() {
+    let tmp = tempfile::TempDir::new().expect("tempdir");
+    let (reg_dir, existing, out_dir) = (
+        tmp.path().join("registry"),
+        tmp.path().join("existing"),
+        tmp.path().join("public"),
+    );
+    let sk_bytes = [11u8; 32];
+    seed_multi_release_fixture(&reg_dir, &existing, &sk_bytes);
+
+    let seq = crate::site::build_site(&crate::site::BuildSiteArgs {
+        registry_dir: reg_dir,
+        out_dir: out_dir.clone(),
+        prev_sequence: 0,
+        existing_packages_dir: Some(existing),
+        signing_key: Some(sk_bytes),
+        ttl_days: 30,
+        site_dir: None,
+        allow_unsigned_dry_run: false,
+    })
+    .expect("build multi-release site");
+    assert_eq!(seq, 1);
+
+    let index: crate::schema::VaultIndex =
+        serde_json::from_slice(&std::fs::read(out_dir.join("index.json")).expect("read index"))
+            .expect("parse index");
+    let entry = &index.plugins[0];
+    assert_eq!(entry.surfaces.hud_panels, 1);
+    assert_eq!(entry.surfaces.actions, 1);
+    assert_eq!(
+        entry.releases.last().map(|r| r.version.as_str()),
+        Some("1.1.0")
+    );
+}
+
+fn seed_multi_release_fixture(
+    reg_dir: &std::path::Path,
+    existing: &std::path::Path,
+    sk_bytes: &[u8; 32],
+) {
+    let pkg_dir = existing.join("packages/com.example.multi");
+    std::fs::create_dir_all(reg_dir.join("plugins")).expect("mkdir plugins");
+    std::fs::create_dir_all(&pkg_dir).expect("mkdir pkg_dir");
+    let pk_bytes = SigningKey::from_bytes(sk_bytes).verifying_key().to_bytes();
+    let keys_toml = format!(
+        "[[keys]]\nrole = \"primary\"\nkey_id = \"{}\"\npublic_key = \"{}\"\nstatus = \"active\"\n",
+        compute_key_id(&pk_bytes),
+        encode_hex(&pk_bytes)
+    );
+    std::fs::write(reg_dir.join("keys.toml"), keys_toml).expect("write keys");
+
+    let mut assets = BTreeMap::new();
+    assets.insert("plugin.js".to_owned(), b"definePlugin({});".to_vec());
+    let m100 = b"id = \"com.example.multi\"\nname = \"Multi\"\nversion = \"1.0.0\"\nscript_entry = \"plugin.js\"\n[api_version]\nmajor = 0\nminor = 3\npatch = 0\n[[actions]]\naction_id = \"act\"\nlabel = \"Act\"\nsurfaces = [\"command_palette\"]\n";
+    let m110 = b"id = \"com.example.multi\"\nname = \"Multi\"\nversion = \"1.1.0\"\nscript_entry = \"plugin.js\"\n[api_version]\nmajor = 0\nminor = 3\npatch = 0\n[[hud_panels]]\npanel_id = \"panel\"\ntitle = \"Panel\"\n[[actions]]\naction_id = \"act\"\nlabel = \"Act\"\nsurfaces = [\"command_palette\"]\n";
+    std::fs::write(
+        pkg_dir.join("1.0.0.splugin"),
+        pack_zip(m100, &[], &assets, Some(sk_bytes)).expect("pack 1.0.0"),
+    )
+    .expect("write 1.0.0");
+    std::fs::write(
+        pkg_dir.join("1.1.0.splugin"),
+        pack_zip(m110, &[], &assets, Some(sk_bytes)).expect("pack 1.1.0"),
+    )
+    .expect("write 1.1.0");
+    let plugin_toml = "id = \"com.example.multi\"\nname = \"Multi\"\ntagline = \"Tests latest semver surfaces.\"\ndescription = \"Verifies build-site reads surfaces from the highest semver release.\"\nlicense = \"MIT\"\ntrust_tier = \"verified_community\"\nfeatured = false\ncategories = [\"utilities\"]\ntags = [\"test\"]\n[author]\nname = \"Tester\"\n[[releases]]\nversion = \"1.0.0\"\npublished_at_unix = 1798128000\nchangelog = \"Initial.\"\nsource_repo = \"https://github.com/hijacked-studio/Singularity-Plugins\"\nsource_commit = \"0123456789abcdef0123456789abcdef01234567\"\nsource_subdir = \"plugins/multi\"\nbuild_kind = \"js_script\"\nplatforms = [\"desktop\", \"web\", \"android\"]\n[[releases]]\nversion = \"1.1.0\"\npublished_at_unix = 1798214400\nchangelog = \"Adds panel.\"\nsource_repo = \"https://github.com/hijacked-studio/Singularity-Plugins\"\nsource_commit = \"89abcdef0123456789abcdef0123456789abcdef\"\nsource_subdir = \"plugins/multi\"\nbuild_kind = \"js_script\"\nplatforms = [\"desktop\", \"web\", \"android\"]\n";
+    std::fs::write(reg_dir.join("plugins/com.example.multi.toml"), plugin_toml)
+        .expect("write plugin toml");
+}

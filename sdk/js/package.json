@@ -1,0 +1,14 @@
+{
+  "name": "@singularity/plugin-sdk",
+  "version": "0.3.0",
+  "description": "Zero-dependency JavaScript & TypeScript SDK for Singularity plugins running on the shared QuickJS-in-WASM runner.",
+  "type": "module",
+  "main": "./index.mjs",
+  "types": "./singularity-plugin-sdk.d.ts",
+  "files": [
+    "index.mjs",
+    "singularity-plugin-sdk.js",
+    "singularity-plugin-sdk.d.ts"
+  ],
+  "license": "MIT"
+}

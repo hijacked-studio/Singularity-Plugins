@@ -29,6 +29,9 @@ Singularity ships zero built-in plugins in production binaries; all official plu
 - `registry/icons/*.svg` — reviewed SVG icons (`<= 32 KiB`)
 - `registry/plugins/*.toml` — source-pinned plugin metadata (no binary blobs in git)
 - `plugins/` — first-party official plugins maintained in this repo
+- `sdk/rust/` — zero-dependency Rust plugin SDK (`singularity-plugin-sdk`, MIT)
+- `sdk/js/` — zero-dependency JS/TS plugin SDK & TypeScript definitions (`@singularity/plugin-sdk`, MIT)
+- `docs/PLUGIN_AUTHORING_GUIDE.md` — standalone AI-ready plugin authoring reference (no app source needed)
 - `tools/vault-builder/` — standalone Rust CLI validating, building, signing, and verifying the Vault
 - `site/index.html` — static human-browsable showcase landing page
 - `.github/workflows/pr-validate.yml` — secretless PR validation & capability audit comment
