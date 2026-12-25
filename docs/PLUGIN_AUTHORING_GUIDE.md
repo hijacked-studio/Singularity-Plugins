@@ -2,18 +2,18 @@
 
 > [!IMPORTANT]
 > **Self-contained guide for humans and AI agents.** Reading this single file gives you everything required to design, build, encode, package, test, and optimize custom Singularity plugins without guessing APIs or violating host invariants.
-> Companion live status & architecture doc: [PLUGIN_SYSTEM_LIVE.md](PLUGIN_SYSTEM_LIVE.md).
+> Companion Vault docs: [README.md](../README.md) · [CONTRIBUTING.md](../CONTRIBUTING.md) (main-repo architecture & live status: `docs/PLUGIN_SYSTEM_LIVE.md`).
 
 - **Contract**: `singularity:plugin@0.3.0` (`0.1.0`/`0.2.0` compatible) | **Core WASM Guest ABI**: v1 (`3` core exports + `17` hook exports + optional `singularity_load_script` = `21` total) | **DisplayList Format**: `SPDL` v1 (`0x01–0x06`, v0.3 opt-in flags) | **Pixel Surface**: `SPSF` v1 | **Tier-4 UI**: `PluginUiTree` / `UiPatch`
 - **Runtime Status**: Track 4 Runtime Parity, CLI Install & Dogfooding (`ADR-026`) and Official Plugin Vault (`V0`–`V5`, **Live** at `https://hijacked-studio.github.io/Singularity-Plugins/`) **VERIFIED** across Windows Native (`wasmtime`), Web (`wasm32` per-plugin Dedicated Workers, `1,788,092` B lazy `js-runner`), Android `aarch64` & `armv7` (`wasmi`)
-- **Companion Docs**: [PLUGIN_SYSTEM_SPEC.md](PLUGIN_SYSTEM_SPEC.md) · [PLUGIN_SYSTEM_LIVE.md](PLUGIN_SYSTEM_LIVE.md) · [PLUGIN_VAULT_SPEC.md](PLUGIN_VAULT_SPEC.md) · [PLUGIN_VAULT_LIVE.md](PLUGIN_VAULT_LIVE.md)
+- **Companion Docs**: [README.md](../README.md) · [CONTRIBUTING.md](../CONTRIBUTING.md) · [SECURITY.md](../SECURITY.md) (main-repo specs: `docs/PLUGIN_SYSTEM_SPEC.md`, `docs/PLUGIN_SYSTEM_LIVE.md`, `docs/PLUGIN_VAULT_SPEC.md`, `docs/PLUGIN_VAULT_LIVE.md`)
 - **Reference Plugin Templates & SDKs** *(production binaries ship **zero built-in plugins**; all 8 official plugins install on demand from the Official Plugin Vault at `https://hijacked-studio.github.io/Singularity-Plugins/`)*:
   - Canvas Element (Tier-1 `SPDL` v1, zero-permission `no_std`, `schema_version = 2` `on_state_migrate`, reactive `input`/`result` ports, zero-perm `summarize_result` toast, `24,151` B zlib / `40,309` B raw): [plugins/calculator/](../plugins/calculator/)
   - Floating HUD Panel (Tier-4 `PluginUiTree`/`UiPatch`, streaming HTTP, blind secrets, `storage.kv`, 1-Undo Mindmap): [plugins/llm-chat/](../plugins/llm-chat/)
   - Obsidian-Style Markdown Vault HUD (Tier-4 `RichTextEditor`, chrooted `cloud.files`, `storage.kv`, 1-Undo `CreateMarkdownNoteCard`, `[[@id]]` `FocusElement`): [plugins/markdown-vault/](../plugins/markdown-vault/)
   - Phase 4 Extension Showcase (Reactive Chart ports, `draw_chart` custom tool, `.series`/`.mmd` importers, CSV exporter, `github.com` URL unfurler, `plot_series` dynamic MCP tool): [plugins/live-chart/](../plugins/live-chart/)
   - Phase 5 Graphics Showcase (Tier-2 procedural dirty-rect RGBA pixel canvas & Tier-3 animated `naga`-validated WGSL shader): [plugins/shader-canvas/](../plugins/shader-canvas/)
-  - SDKs & CLI: [sdk/rust/](../sdk/rust/), [sdk/js/](../sdk/js/) (+ external [plugins/js-runner/](../plugins/js-runner/)), [crates/plugin-cli/](../crates/plugin-cli/)
+  - SDKs & Tooling: [sdk/rust/](../sdk/rust/), [sdk/js/](../sdk/js/), [tools/vault-builder/](../tools/vault-builder/) (main-repo runner & CLI: `plugins/js-runner/`, `crates/plugin-cli/`)
 
 ---
 
@@ -664,8 +664,8 @@ Declare `{ capability = "render_wgsl_shader", max_fps = 30 }` (`1..=60`). Emit `
 - **Execution & TDR safety**: Animates strictly while visible in `Detail` mode and window is focused, at `<= target_fps` (`0` WASM calls across render frames). On validation error or GPU device-lost reset, the plugin's shaders are auto-disabled until explicitly reloaded.
 
 ### 10.3 Rust SDK (`sdk/rust`) & JS/TS SDK (`sdk/js`)
-- **Rust SDK ([sdk/rust/](../sdk/rust/))**: `singularity-plugin-sdk` v0.3 provides safe helpers for Core ABI v1 (`abi.rs` + `export.rs` — `export_plugin!` and stateful `export_plugin_stateful!` over `SingularityStatefulPlugin` generating all 3 core exports + all hooks including Phase 4, `v0.2`, and `v0.3` `on_host_event`/`on_state_migrate` with full `// SAFETY:` proofs; host logging in `logging.rs`; `JsonWriter` + `protocol/{mod,board_ops,requests}.rs` typed builders with flattened `BoardOp::update_element`), complete `SPDL` v1 (`spdl.rs` + `spdl_types.rs`: `imposter_prim`, `card_prim` w/ `BorderStyle`, `shape`, `text_prim`, `media` w/ `MaskKind`, `stroke`, `surface`/`surface_with_radius`, `hit_region_prim`, and per-primitive `lod_min_px`), `SPSF` v1 & `ShaderSpec` (`surface.rs`), and Tier-4 UI trees (`ui/{mod,patch}.rs`).
-- **JS/TS SDK ([sdk/js/](../sdk/js/))**: `@singularity/plugin-sdk` v0.3 (`singularity-plugin-sdk.js`, `.d.ts`, `singularity-plugin-global.d.ts`, ESM `index.mjs`, single growable `ByteWriter`) includes all 6 `SPDL` opcodes + `MaskKind` + `BorderStyle` + `lodMinPx`, `read_workspace`, `dropped_on_canvas`, optional `x`/`y` on `create_markdown_note_card`, flattened `BoardOp.updateElement`/`updateConnector`, `cloud_files_write` optional `content_base64`, typed `PluginHostLifecycleEvent` (`theme_changed.preset_id`, `layers_changed.layers`), and runs inside Singularity's **external** shared QuickJS-in-WASM runner ([plugins/js-runner/](../plugins/js-runner/), `singularity_js_runner.wasm`, `1,788,092 B`), with host clock/CSPRNG imports (`env.singularity_now_ms` / `env.singularity_random_u64`), `\x1eERR:`/`\x1eWARN:`/`\x1eINFO:` guest log forwarding, un-swallowed JS exception logging, and a `4x interactive_fuel` one-time `invoke_script_init` budget (`render_pixel_surface_impl` stays `2x`). Both SDKs are also published standalone under `https://github.com/hijacked-studio/Singularity-Plugins` (`sdk/rust/`, `sdk/js/`). It exposes all **17** Core ABI v1 hooks (`renderElement`, `onElementEvent`, `onPanelEvent`, `onPortInput`, `onToolEvent`, `onImportFile`, `onExportBoard`, `onUnfurlUrl`, `onMcpToolCall`, `renderPixelSurface`, `shaderSpec`, `onActionTriggered`, `onElementChanged`, `onSelectionChanged`, `onConnectorChanged`, `onHostEvent`, `onStateMigrate`). **Lossless `u64` IDs**: element IDs and surface handles `<= 2^53 - 1` arrive as JS `Number`; larger 64-bit values arrive as exact decimal `String`s (use `String(id)` or `BigInt(id)`). The host loads the runner lazily from `SINGULARITY_JS_RUNNER_WASM` / `<data_root>/runtime/` / `<exe_dir>/` on native, or fetches `./runtime/singularity_js_runner.wasm` on demand on Web. Set `script_entry = "plugin.js"` in `manifest.toml` and ship only `manifest.toml` + `assets/plugin.js` (no `plugin.wasm` needed). See [sdk/js/example-counter/](../sdk/js/example-counter/).
+- **Rust SDK ([sdk/rust/](../sdk/rust/))**: `singularity-plugin-sdk` v0.3 provides safe helpers for Core ABI v1 (`abi.rs` + `export.rs` — `export_plugin!` and stateful `export_plugin_stateful!` over `SingularityStatefulPlugin` generating all 3 core exports + all hooks including Phase 4, `v0.2`, and `v0.3` `on_host_event`/`on_state_migrate` with full `// SAFETY:` proofs; host logging in `logging.rs`; `JsonWriter` + `protocol/{mod,board_ops,requests}.rs` typed builders with flattened `BoardOp::update_element`), complete `SPDL` v1 (`spdl.rs` + `spdl_types.rs`: `imposter_prim`, `card_prim` w/ `BorderStyle`, `shape`, `text_prim`, `media` w/ `MaskKind`, `stroke`, `surface`/`surface_with_radius`, `hit_region_prim`, and per-primitive `lod_min_px`), `SPSF` v1 & `ShaderSpec` (`surface.rs`), and Tier-4 UI trees (`ui/{mod,patch}.rs`). Note that 3 methods on `SingularityPlugin` / `SingularityStatefulPlugin` drop the raw WASM `on_` prefix: `render_element` (exports `on_element_render`), `render_pixel_surface` (exports `on_pixel_surface_render`), and `shader_spec` (exports `on_shader_spec`).
+- **JS/TS SDK ([sdk/js/](../sdk/js/))**: `@singularity/plugin-sdk` v0.3 (`singularity-plugin-sdk.js`, `.d.ts`, `singularity-plugin-global.d.ts`, ESM `index.mjs`, single growable `ByteWriter`) includes all 6 `SPDL` opcodes + `MaskKind` + `BorderStyle` + `lodMinPx`, `read_workspace`, `dropped_on_canvas`, optional `x`/`y` on `create_markdown_note_card`, flattened `BoardOp.updateElement`/`updateConnector`, `cloud_files_write` optional `content_base64`, typed `PluginHostLifecycleEvent` (`theme_changed.preset_id`, `layers_changed.layers`), and runs inside Singularity's **external** shared QuickJS-in-WASM runner (`plugins/js-runner/`, `singularity_js_runner.wasm`, `1,788,092 B`), with host clock/CSPRNG imports (`env.singularity_now_ms` / `env.singularity_random_u64`), `\x1eERR:`/`\x1eWARN:`/`\x1eINFO:` guest log forwarding, un-swallowed JS exception logging, and a `4x interactive_fuel` one-time `invoke_script_init` budget (`render_pixel_surface_impl` stays `2x`). Both SDKs are also published standalone under `https://github.com/hijacked-studio/Singularity-Plugins` (`sdk/rust/`, `sdk/js/`). It exposes all **17** Core ABI v1 hooks (`renderElement`, `onElementEvent`, `onPanelEvent`, `onPortInput`, `onToolEvent`, `onImportFile`, `onExportBoard`, `onUnfurlUrl`, `onMcpToolCall`, `renderPixelSurface`, `shaderSpec`, `onActionTriggered`, `onElementChanged`, `onSelectionChanged`, `onConnectorChanged`, `onHostEvent`, `onStateMigrate`). **Lossless `u64` IDs**: element IDs and surface handles `<= 2^53 - 1` arrive as JS `Number`; larger 64-bit values arrive as exact decimal `String`s (use `String(id)` or `BigInt(id)`). The host loads the runner lazily from `SINGULARITY_JS_RUNNER_WASM` / `<data_root>/runtime/` / `<exe_dir>/` on native, or fetches `./runtime/singularity_js_runner.wasm` on demand on Web. Set `script_entry = "plugin.js"` in `manifest.toml` and ship only `manifest.toml` + `assets/plugin.js` (no `plugin.wasm` needed). See [plugins/sticky-formatter/](../plugins/sticky-formatter/) and [plugins/color-palette/](../plugins/color-palette/).
 
 ### 10.4 `singularity-plugin` CLI & Ed25519 Signing
 Install/run from workspace via `cargo run -p singularity-plugin-cli -- <cmd>` (11 subcommands):
@@ -820,6 +820,7 @@ definePlugin({
   cargo run --manifest-path tools/vault-builder/Cargo.toml -- build-plugin \
     --source-dir my-plugin --out hello-js.splugin --build-kind js_script
   ```
+- **Install in Singularity**: Open **Settings → Plugins → Install Plugin (.splugin)** and select `hello-js.splugin`.
 
 ### Path B — Rust WASM Plugin (Source-Free via `Singularity-Plugins` Git SDK)
 
@@ -870,12 +871,13 @@ use singularity_plugin_sdk::{
 struct HelloPlugin;
 
 impl SingularityStatefulPlugin for HelloPlugin {
-    fn on_element_render(&mut self, _id: u64, state: &[u8], w: f32, h: f32) -> Vec<u8> {
-        let count = json_extract_i64(state, "count").unwrap_or(0);
+    fn render_element(&mut self, _id: u64, state: &[u8], w: f32, h: f32) -> Vec<u8> {
+        let state_str = std::str::from_utf8(state).unwrap_or("{}");
+        let count = json_extract_i64(state_str, "count").unwrap_or(0);
         let label = format!("Count: {count}");
-        let bg = ColorSpec::theme(ThemeToken::ElementBg);
-        let border = ColorSpec::theme(ThemeToken::UiBorder);
-        let fg = ColorSpec::theme(ThemeToken::ElementText);
+        let bg = ColorSpec::Theme(ThemeToken::ElementBg);
+        let border = ColorSpec::Theme(ThemeToken::UiBorder);
+        let fg = ColorSpec::Theme(ThemeToken::ElementText);
         let mut dl = DisplayListBuilder::new();
         dl.imposter_prim(&ImposterPrim {
             rect: [0.0, 0.0, w, h],
@@ -920,10 +922,12 @@ impl SingularityStatefulPlugin for HelloPlugin {
     }
 
     fn on_element_event(&mut self, _id: u64, state: &[u8], event: &[u8]) -> Vec<u8> {
-        if json_extract_i64(event, "region_id") != Some(1) {
+        let event_str = std::str::from_utf8(event).unwrap_or("{}");
+        if json_extract_i64(event_str, "region_id") != Some(1) {
             return br#"{"handled":false}"#.to_vec();
         }
-        let next = json_extract_i64(state, "count").unwrap_or(0) + 1;
+        let state_str = std::str::from_utf8(state).unwrap_or("{}");
+        let next = json_extract_i64(state_str, "count").unwrap_or(0) + 1;
         format!(
             r#"{{"handled":true,"undo_label":"Increment","new_state":{{"count":{next}}},"new_fallback":{{"title":"Counter","subtitle":"{next}","searchable_text":"Counter {next}"}}}}"#
         )
@@ -944,6 +948,7 @@ python3 -c "import zipfile; z=zipfile.ZipFile('hello-wasm.splugin','w',zipfile.Z
 cargo run --manifest-path tools/vault-builder/Cargo.toml -- build-plugin \
   --source-dir . --out hello-wasm.splugin --build-kind rust_wasm
 ```
+**Install in Singularity**: Open **Settings → Plugins → Install Plugin (.splugin)** and select `hello-wasm.splugin`.
 *(In `Singularity-Plugins`, remember every `.rs` file must be `<= 400` lines and avoid `unwrap`/`expect`/`panic` in production code.)*
 
 ### Path C — Singularity Workspace CLI (Optional, For Main-Repo Contributors)
@@ -974,7 +979,7 @@ cargo run --manifest-path tools/vault-builder/Cargo.toml -- build-plugin \
 
 ## 13. Publishing to the Official Plugin Vault
 
-The **Singularity Official Plugin Vault** distributes cryptographically signed `.splugin` packages over GitHub Pages with zero binary blobs in Git history. Full specification: [PLUGIN_VAULT_SPEC.md](PLUGIN_VAULT_SPEC.md) · Live status: [PLUGIN_VAULT_LIVE.md](PLUGIN_VAULT_LIVE.md).
+The **Singularity Official Plugin Vault** distributes cryptographically signed `.splugin` packages over GitHub Pages with zero binary blobs in Git history. Vault docs & registries: [CONTRIBUTING.md](../CONTRIBUTING.md) · [registry/keys.toml](../registry/keys.toml) · [registry/revocations.toml](../registry/revocations.toml) (main-repo specs: `docs/PLUGIN_VAULT_SPEC.md`, `docs/PLUGIN_VAULT_LIVE.md`).
 
 - **Vault Repository**: `https://github.com/hijacked-studio/Singularity-Plugins`
 - **Live Static CDN**: `https://hijacked-studio.github.io/Singularity-Plugins/` *(case-sensitive!)*
