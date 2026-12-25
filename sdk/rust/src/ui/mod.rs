@@ -47,6 +47,20 @@ impl UiNodeBuilder {
         Self::row(id, spacing, false)
     }
     #[must_use]
+    pub fn row_grid(id: u32, spacing: f32, item_height: Option<f32>) -> Self {
+        let mut w = JsonWriter::new();
+        w.begin_object()
+            .field_str("type", "row")
+            .field_f32("spacing", spacing)
+            .field_bool("wrap", false)
+            .field_bool("equal_columns", true);
+        if let Some(h) = item_height {
+            w.field_f32("item_height", h);
+        }
+        w.end_object();
+        Self::custom(id, w.finish_string())
+    }
+    #[must_use]
     pub fn flex_spacer(id: u32) -> Self {
         Self::custom(id, r#"{"type":"flex_spacer"}"#)
     }
@@ -136,6 +150,27 @@ impl UiNodeBuilder {
             .field_bool("muted", muted)
             .field_str("role", role)
             .end_object();
+        Self::custom(id, w.finish_string())
+    }
+    #[must_use]
+    pub fn label_styled(
+        id: u32,
+        text: &str,
+        role: &str,
+        font_size: Option<f32>,
+        align: &str,
+    ) -> Self {
+        let mut w = JsonWriter::new();
+        w.begin_object()
+            .field_str("type", "label")
+            .field_str("text", text)
+            .field_bool("muted", role == "muted")
+            .field_str("role", role)
+            .field_str("align", align);
+        if let Some(sz) = font_size {
+            w.field_f32("font_size", sz);
+        }
+        w.end_object();
         Self::custom(id, w.finish_string())
     }
     #[must_use]

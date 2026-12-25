@@ -13,6 +13,17 @@ For the complete standalone plugin authoring specification (wire schemas, `manif
    ```
 5. The secretless `pr-validate` workflow will build your plugin from the pinned commit and post a capability & SHA-256 audit comment.
 
+## Testing Official Plugins Locally
+
+Unsigned `com.singularity.*` archives are rejected by Singularity's installer. To side-load an official plugin locally without weakening signature verification or modifying `manifest.toml` on disk, pass `--dev` (rewrites `com.singularity.<slug>` → `dev.singularity.<slug>` and appends ` (Dev)` to `name` in memory) or `--dev-id <id>`:
+
+```sh
+cargo run --manifest-path tools/vault-builder/Cargo.toml -- build-plugin \
+  --source-dir plugins/calculator --out dev.singularity.calculator.splugin --build-kind rust_wasm --dev
+# Or with the workspace CLI:
+singularity-plugin pack plugins/calculator --dev
+```
+
 ## Merge Policy
 - Always use **Create a merge commit** (not squash/rebase) when merging PRs whose `registry/plugins/*.toml` entries reference commits inside this repository so `source_commit` SHAs remain reachable.
 - Never commit private keys (`*.key`) or compiled `.splugin` binaries to `main`.

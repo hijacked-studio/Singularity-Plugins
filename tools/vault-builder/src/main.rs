@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod crypto;
+mod dev_mode;
 mod schema;
 mod semver_range;
 mod site;
@@ -16,6 +17,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use crypto::load_signing_key;
+use dev_mode::DevMode;
 use schema::BuildKind;
 use site::{BuildSiteArgs, build_site, pr_audit, verify_site};
 use splugin::build_and_pack_plugin;
@@ -77,6 +79,7 @@ fn cmd_validate(args: &[String]) -> Result<String, String> {
 fn cmd_build_plugin(args: &[String]) -> Result<String, String> {
     let (mut src, mut out, mut kind_s) = (None, None, None);
     let (mut key_env, mut key_file) = (None, None);
+    let mut dev_mode = DevMode::Off;
     let mut i = 0;
     // BOUNDED: i increments by at least 1 each iteration up to args.len()
     while i < args.len() {
@@ -88,6 +91,12 @@ fn cmd_build_plugin(args: &[String]) -> Result<String, String> {
             "--sign-key-file" => {
                 key_file = Some(PathBuf::from(take(args, &mut i, "--sign-key-file")?));
             }
+            "--dev" => {
+                if dev_mode == DevMode::Off {
+                    dev_mode = DevMode::Auto;
+                }
+            }
+            "--dev-id" => dev_mode = DevMode::CustomId(take(args, &mut i, "--dev-id")?),
             other => return Err(format!("unknown flag '{other}'")),
         }
         i += 1;
@@ -100,7 +109,7 @@ fn cmd_build_plugin(args: &[String]) -> Result<String, String> {
         _ => return Err("--build-kind must be rust_wasm or js_script".to_owned()),
     };
     let sk = load_signing_key(key_env.as_deref(), key_file.as_deref())?;
-    let (manifest, bytes) = build_and_pack_plugin(&src, kind, sk.as_ref())?;
+    let (manifest, bytes) = build_and_pack_plugin(&src, kind, sk.as_ref(), &dev_mode)?;
     if let Some(p) = out.parent()
         && !p.as_os_str().is_empty()
     {

@@ -201,7 +201,8 @@ pub(crate) fn pr_audit(
     for entry in &reg.plugins {
         for rel in &entry.releases {
             let src = checkout_source(repo_root, rel, work_dir)?;
-            let (manifest, archive) = build_and_pack_plugin(&src, rel.build_kind, None)?;
+            let (manifest, archive) =
+                build_and_pack_plugin(&src, rel.build_kind, None, &crate::dev_mode::DevMode::Off)?;
             let info = inspect_and_verify_splugin(&archive, &[])?;
             if manifest.id != entry.id
                 || manifest.version != rel.version

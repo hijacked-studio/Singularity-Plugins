@@ -10,6 +10,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 use crate::crypto::{
     SigStatus, compute_package_digest, sha256_hex, sign_package_digest, verify_signature_entry,
 };
+use crate::dev_mode::{DevMode, rewrite_manifest_for_dev};
 use crate::schema::{
     BuildKind, MAX_ARCHIVE_BYTES, MAX_ARCHIVE_ENTRIES, MAX_ASSET_BYTES, MAX_MANIFEST_BYTES,
     MAX_TOTAL_EXTRACTED_BYTES, MAX_WASM_BYTES, PluginManifest, VerifiedPackageInfo,
@@ -23,6 +24,7 @@ pub(crate) fn build_and_pack_plugin(
     source_dir: &Path,
     build_kind: BuildKind,
     signing_key: Option<&[u8; 32]>,
+    dev_mode: &DevMode,
 ) -> Result<(PluginManifest, Vec<u8>), String> {
     let manifest_path = source_dir.join("manifest.toml");
     let manifest_raw = fs::read(&manifest_path)
@@ -35,6 +37,7 @@ pub(crate) fn build_and_pack_plugin(
     let manifest: PluginManifest =
         toml::from_str(manifest_str).map_err(|e| format!("parse manifest.toml: {e}"))?;
     validate_manifest(&manifest)?;
+    let (manifest, manifest_bytes) = rewrite_manifest_for_dev(manifest_str, manifest, dev_mode)?;
 
     let assets = collect_assets(&source_dir.join("assets"))?;
     let wasm_bytes = match build_kind {
@@ -61,7 +64,7 @@ pub(crate) fn build_and_pack_plugin(
         }
     };
 
-    let archive = pack_zip(&manifest_raw, &wasm_bytes, &assets, signing_key)?;
+    let archive = pack_zip(&manifest_bytes, &wasm_bytes, &assets, signing_key)?;
     Ok((manifest, archive))
 }
 

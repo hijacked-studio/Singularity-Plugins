@@ -42,7 +42,12 @@ pub(super) fn resolve_or_build_release(
         }
     }
     let src = checkout_source(ctx.repo_root, rel, ctx.work_dir)?;
-    let (_, bytes) = build_and_pack_plugin(&src, rel.build_kind, ctx.signing_key)?;
+    let (_, bytes) = build_and_pack_plugin(
+        &src,
+        rel.build_kind,
+        ctx.signing_key,
+        &crate::dev_mode::DevMode::Off,
+    )?;
     Ok(bytes)
 }
 
