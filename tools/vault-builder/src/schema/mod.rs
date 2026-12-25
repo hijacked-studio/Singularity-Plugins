@@ -1,6 +1,10 @@
 mod capability;
+mod manifest_check;
 mod registry;
 mod wire;
+
+pub(crate) use capability::{extract_capability_previews, extract_surface_flags};
+pub(crate) use manifest_check::validate_manifest;
 
 pub(crate) use registry::{
     BuildKind, KeysFile, PluginManifest, PluginRegistryFile, RegistryRelease, RevocationsFile,
@@ -10,6 +14,8 @@ pub(crate) use wire::{
     VaultCapabilityPreview, VaultIndex, VaultIndexSignature, VaultPluginEntry, VaultReleaseEntry,
     VaultSurfaceFlags,
 };
+#[cfg(test)]
+pub(crate) use wire::{VaultRevocation, VaultRevocationSeverity};
 
 pub(crate) const VAULT_INDEX_SCHEMA_VERSION: u32 = 1;
 pub(crate) const VAULT_SIG_VERSION: u32 = 1;
@@ -25,6 +31,9 @@ pub(crate) const MAX_VAULT_CATEGORIES: usize = 3;
 pub(crate) const MAX_VAULT_TAGS: usize = 8;
 pub(crate) const MAX_VAULT_CHANGELOG_BYTES: usize = 4_096;
 pub(crate) const MAX_VAULT_CAPABILITY_PREVIEWS: usize = 24;
+pub(crate) const MAX_VAULT_CAPABILITY_KEY_BYTES: usize = 64;
+pub(crate) const MAX_VAULT_CAPABILITY_SUMMARY_BYTES: usize = 256;
+pub(crate) const MAX_VAULT_REVOCATION_REASON_BYTES: usize = 512;
 pub(crate) const MAX_VAULT_TEXT_FIELD_BYTES: usize = 4_096;
 pub(crate) const MAX_PLUGIN_ID_BYTES: usize = 128;
 

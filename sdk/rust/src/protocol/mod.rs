@@ -1,12 +1,21 @@
 //! Builders for `PluginElementEventResult`, `PluginPanelOutcome`, `PluginHostRequest`, and `PluginBoardOp`.
 
 mod board_ops;
+mod board_ops_ext;
 mod requests;
+mod requests_ext;
+#[cfg(test)]
+mod tests;
 
 use crate::json::JsonWriter;
 
 pub use board_ops::BoardOp;
+pub use board_ops_ext::{
+    ConnectElementsSpec, MarkdownNoteCardSpec, MindmapBranchSpec, PluginElementCreateSpec,
+    UrlCardCreateSpec,
+};
 pub use requests::HostRequest;
+pub use requests_ext::{ConflictResolutionChoice, FsPickReadSpec, HttpStreamStartSpec};
 
 /// Builder for JSON `PluginElementEventResult` returned from `on_element_event` / `on_port_input`.
 #[derive(Debug, Default)]

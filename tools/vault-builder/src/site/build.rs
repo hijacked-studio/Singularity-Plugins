@@ -7,10 +7,9 @@ use crate::crypto::sign_vault_index;
 use crate::schema::{
     MAX_VAULT_INDEX_BYTES, PluginRegistryFile, RegistryRelease, VAULT_ID,
     VAULT_INDEX_SCHEMA_VERSION, VAULT_NAME, VaultIndex, VaultPluginEntry, VaultReleaseEntry,
+    extract_capability_previews, extract_surface_flags,
 };
-use crate::splugin::{
-    extract_capability_previews, extract_surface_flags, inspect_and_verify_splugin,
-};
+use crate::splugin::inspect_and_verify_splugin;
 use crate::validate::{compare_semver, load_and_validate_registry};
 
 pub(crate) struct BuildSiteArgs {

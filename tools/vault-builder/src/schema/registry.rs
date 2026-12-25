@@ -73,6 +73,7 @@ pub(crate) struct PluginRegistryFile {
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct PluginManifest {
     pub(crate) id: String,
+    pub(crate) name: String,
     pub(crate) version: String,
     pub(crate) api_version: PluginApiVersion,
     #[serde(default)]

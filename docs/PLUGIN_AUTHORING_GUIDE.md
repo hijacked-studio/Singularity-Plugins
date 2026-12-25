@@ -675,7 +675,7 @@ Install/run from workspace via `cargo run -p singularity-plugin-cli -- <cmd>` (1
 - `install <dir|archive.splugin> [--data-dir <dir>] [--sign-key <secret.key>] [--trusted-key <hex-or-.pub-path>] [--strict]` — packs (if dir), enforces strict Ed25519 signature checks when requested, blocks overwriting reserved `com.singularity.*` built-in IDs, and atomically writes `<data_dir>/plugins/<id>.splugin`
 - `validate <dir|archive.splugin>` — checks manifest schema, identifier rules, asset references, and `script_entry` integrity without running WASM
 - `inspect <archive.splugin>` — displays manifest metadata, capabilities, extensions, asset inventory, and Ed25519 signature status
-- `test <dir|archive.splugin> [--js-runner <path>]` — smoke-tests both `Wasmtime` and `Wasmi` backends across declared elements, panels, `WgslShader` (`max_fps: 30`), and `PixelSurface`
+- `test <dir|archive.splugin> [--js-runner <path>]` — smoke-tests both `Wasmtime` and `Wasmi` backends across declared elements, panels, `WgslShader`, and `PixelSurface` (using manifest-declared `max_fps` / `max_width`×`max_height`, clamped to API hard caps)
 - `keygen [--out dir]` — generates `plugin-signing.key` (`0600` on Unix) and `plugin-signing.pub` (64-char hex)
 - `sign <archive.splugin> --key <secret.key> [--out out.splugin]`
 - `verify <archive.splugin> [--trusted-key <hex-or-.pub-path>] [--strict]` *(fail-closed when unsigned/untrusted under `--strict` or when `--trusted-key` is supplied)*
@@ -698,6 +698,7 @@ Install/run from workspace via `cargo run -p singularity-plugin-cli -- <cmd>` (1
       - `{ "type": "viewport_changed", "x": f32, "y": f32, "zoom": f32, "width": f32, "height": f32 }`
       - `{ "type": "layers_changed", "layers": [{ "layer_id": u64, "name": string, "visible": bool, "locked": bool, "active": bool }] }`
       - `{ "type": "plugin_message", "from_plugin_id": string, "channel": string, "payload": CanonicalValue }`
+      - `{ "type": "host_reply", "reply": PluginPanelInputEvent }`
     - **Shared outcome (`PluginWorldEventOutcome`, `<= 256 KiB`)**: `{ "handled": bool, "undo_label"?, "ops"?: PluginBoardOp[], "host_requests"?: PluginHostRequest[] }`.
   - **`v0.3` schema migrations, visual port pins, export hydration & agent parity (`singularity:plugin@0.3.0`)**:
     - Declare `[[elements]] schema_version = 2` (default `1`) and export `on_state_migrate` to upgrade persisted board elements lazily once per `(element_id, from_version, to_version)`. Returns **`PluginStateMigrationResult`** (`<= 128 KiB`): `{ "state": CanonicalValue, "fallback"?: PluginFallbackSummary }`.

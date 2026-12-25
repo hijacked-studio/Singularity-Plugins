@@ -24,7 +24,11 @@ pub use json::{
     json_extract_str, json_extract_str_unescaped, json_extract_u32, json_extract_u64,
 };
 pub use logging::{LogLevel, log_debug, log_error, log_info, log_warn};
-pub use protocol::{BoardOp, ElementEventResultBuilder, HostRequest, PanelOutcomeBuilder};
+pub use protocol::{
+    BoardOp, ConflictResolutionChoice, ConnectElementsSpec, ElementEventResultBuilder,
+    FsPickReadSpec, HostRequest, HttpStreamStartSpec, MarkdownNoteCardSpec, MindmapBranchSpec,
+    PanelOutcomeBuilder, PluginElementCreateSpec, UrlCardCreateSpec,
+};
 pub use spdl::{
     BorderStyle, CardPrim, ColorSpec, CursorKind, DISPLAY_LIST_MAGIC, DISPLAY_LIST_VERSION,
     DisplayListBuilder, HIT_REGION_FLAG_DRAG, HIT_REGION_FLAG_WHEEL, HitRegionPrim, ImposterPrim,

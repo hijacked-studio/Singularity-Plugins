@@ -2,11 +2,13 @@
 
 mod crypto;
 mod schema;
+mod semver_range;
 mod site;
 mod splugin;
 #[cfg(test)]
 mod tests;
 mod validate;
+mod zip_dedup;
 
 use std::env;
 use std::fs;

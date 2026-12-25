@@ -8,6 +8,7 @@ on:
       - "CONTRIBUTING.md"
       - "SECURITY.md"
       - "docs/**"
+      - "sdk/**"
   schedule:
     # Weekly Monday 06:00 UTC refresh to keep 30-day index.sig.json expiry fresh.
     - cron: "0 6 * * 1"

@@ -180,3 +180,212 @@ fn seed_multi_release_fixture(
     std::fs::write(reg_dir.join("plugins/com.example.multi.toml"), plugin_toml)
         .expect("write plugin toml");
 }
+
+#[test]
+fn semver_range_validation_and_matching() {
+    use crate::semver_range::{is_valid_semver_range, matches_semver_range};
+
+    for ok in ["*", "1.2.3", ">=1.0.0,<1.2.0", "^1.0.0", "~0.2.1"] {
+        assert!(is_valid_semver_range(ok), "expected valid range: {ok}");
+    }
+    assert!(matches_semver_range("*", "0.0.1"));
+    assert!(matches_semver_range("1.2.3", "1.2.3"));
+    assert!(!matches_semver_range("1.2.3", "1.2.4"));
+    assert!(matches_semver_range(">=1.0.0,<1.2.0", "1.1.9"));
+    assert!(!matches_semver_range(">=1.0.0,<1.2.0", "1.2.0"));
+    assert!(matches_semver_range("^1.0.0", "1.9.9"));
+    assert!(!matches_semver_range("^1.0.0", "2.0.0"));
+    assert!(matches_semver_range("~0.2.1", "0.2.9"));
+    assert!(!matches_semver_range("~0.2.1", "0.3.0"));
+
+    for bad in [
+        "",
+        "1.0.0,",
+        "1,2,3,4,5,6,7,8,9",
+        "1.0",
+        "^18446744073709551615.0.0",
+        "~0.18446744073709551615.0",
+        "not-a-ver",
+    ] {
+        assert!(!is_valid_semver_range(bad), "expected invalid range: {bad}");
+    }
+}
+
+#[test]
+fn splugin_rejects_dual_entrypoint_missing_and_invalid_utf8_script() {
+    let manifest_js = br#"
+id = "com.example.js"
+name = "JS"
+version = "1.0.0"
+script_entry = "plugin.js"
+[api_version]
+major = 0
+minor = 3
+patch = 0
+"#;
+    let mut assets = BTreeMap::new();
+    assets.insert("plugin.js".to_owned(), b"definePlugin({});".to_vec());
+
+    let dual = pack_zip(manifest_js, b"\0asm\x01\x00\x00\x00", &assets, None).expect("pack dual");
+    assert!(inspect_and_verify_splugin(&dual, &[]).is_err());
+
+    let missing = pack_zip(manifest_js, &[], &BTreeMap::new(), None).expect("pack missing");
+    assert!(inspect_and_verify_splugin(&missing, &[]).is_err());
+
+    let mut bad_utf8 = BTreeMap::new();
+    bad_utf8.insert("plugin.js".to_owned(), vec![0xff, 0xfe]);
+    let bad_zip = pack_zip(manifest_js, &[], &bad_utf8, None).expect("pack bad utf8");
+    assert!(inspect_and_verify_splugin(&bad_zip, &[]).is_err());
+}
+
+#[test]
+fn zip_dedup_rejects_duplicate_central_directory_entries() {
+    let mut raw = Vec::new();
+    let cd_start = raw.len() as u32;
+    for _ in 0..2 {
+        raw.extend_from_slice(b"PK\x01\x02");
+        raw.extend_from_slice(&[0u8; 24]);
+        raw.extend_from_slice(&13u16.to_le_bytes());
+        raw.extend_from_slice(&0u16.to_le_bytes());
+        raw.extend_from_slice(&0u16.to_le_bytes());
+        raw.extend_from_slice(&[0u8; 12]);
+        raw.extend_from_slice(b"manifest.toml");
+    }
+    let cd_size = (raw.len() as u32) - cd_start;
+    raw.extend_from_slice(b"PK\x05\x06");
+    raw.extend_from_slice(&[0u8; 6]);
+    raw.extend_from_slice(&2u16.to_le_bytes());
+    raw.extend_from_slice(&cd_size.to_le_bytes());
+    raw.extend_from_slice(&cd_start.to_le_bytes());
+    raw.extend_from_slice(&0u16.to_le_bytes());
+    assert!(crate::zip_dedup::reject_duplicate_zip_entries(&raw).is_err());
+    assert!(inspect_and_verify_splugin(&raw, &[]).is_err());
+}
+
+#[test]
+fn manifest_validation_rejects_bad_api_caps_and_forbidden_headers() {
+    use crate::schema::{PluginManifest, validate_manifest};
+
+    let base = |major: u16, cap: &str| -> String {
+        format!(
+            "id = \"com.example.cap\"\nname = \"Cap\"\nversion = \"1.0.0\"\n[api_version]\nmajor = {major}\nminor = 0\npatch = 0\n{cap}"
+        )
+    };
+    let bad_api: PluginManifest = toml::from_str(&base(1, "")).expect("parse api");
+    assert!(validate_manifest(&bad_api).is_err());
+
+    for hdr in ["Connection", "TE", "Trailer", "Upgrade"] {
+        let raw = base(
+            0,
+            &format!(
+                "[[capabilities]]\ncapability = \"secrets_inject\"\n[[capabilities.bindings]]\nslot_id = \"k\"\ndomain = \"api.example.com\"\nheader_name = \"{hdr}\"\nheader_prefix = \"\"\n"
+            ),
+        );
+        let m: PluginManifest = toml::from_str(&raw).expect("parse hdr");
+        assert!(
+            validate_manifest(&m).is_err(),
+            "header {hdr} should be rejected"
+        );
+    }
+
+    let cases = [
+        "[[capabilities]]\ncapability = \"render_wgsl_shader\"\nmax_fps = 61\n",
+        "[[capabilities]]\ncapability = \"render_pixel_surface\"\nmax_width = 2048\nmax_height = 64\n",
+        "[[capabilities]]\ncapability = \"storage_kv\"\nquota_bytes = 134217729\n",
+        "[[capabilities]]\ncapability = \"net_local\"\nloopback_ports = [0]\n",
+        "[[capabilities]]\ncapability = \"net_http\"\nallowed_domains = [\"*.example.com\"]\n",
+    ];
+    for cap in cases {
+        let m: PluginManifest = toml::from_str(&base(0, cap)).expect("parse cap");
+        assert!(validate_manifest(&m).is_err(), "cap should fail: {cap}");
+    }
+}
+
+#[test]
+fn capability_previews_truncate_safely_within_256_bytes() {
+    use crate::schema::{
+        MAX_VAULT_CAPABILITY_SUMMARY_BYTES, PluginManifest, extract_capability_previews,
+    };
+
+    let domains: Vec<String> = (0..30).map(|i| format!("\"d{i}.example.com\"")).collect();
+    let raw = format!(
+        "id = \"com.example.many\"\nname = \"Many\"\nversion = \"1.0.0\"\n[api_version]\nmajor = 0\nminor = 3\npatch = 0\n[[capabilities]]\ncapability = \"net_http\"\nallowed_domains = [{}]\n",
+        domains.join(", ")
+    );
+    let m: PluginManifest = toml::from_str(&raw).expect("parse manifest");
+    let previews = extract_capability_previews(&m);
+    assert_eq!(previews.len(), 1);
+    assert!(previews[0].summary.len() <= MAX_VAULT_CAPABILITY_SUMMARY_BYTES);
+    assert!(previews[0].summary.ends_with("..."));
+
+    let multibyte = "é".repeat(200);
+    let mut m_utf8 = m;
+    m_utf8.capabilities = vec![
+        toml::from_str(&format!(
+            "capability = \"net_http\"\nallowed_domains = [\"{multibyte}.com\"]"
+        ))
+        .expect("parse utf8 cap"),
+    ];
+    let p_utf8 = extract_capability_previews(&m_utf8);
+    assert!(p_utf8[0].summary.len() <= MAX_VAULT_CAPABILITY_SUMMARY_BYTES);
+    assert!(p_utf8[0].summary.ends_with("..."));
+}
+
+#[test]
+fn verify_site_rejects_invalid_revocation_range_and_long_capability_summary() {
+    let tmp = tempfile::TempDir::new().expect("tempdir");
+    let (reg_dir, existing, out_dir) = (
+        tmp.path().join("registry"),
+        tmp.path().join("existing"),
+        tmp.path().join("public"),
+    );
+    let sk_bytes = [13u8; 32];
+    seed_multi_release_fixture(&reg_dir, &existing, &sk_bytes);
+    crate::site::build_site(&crate::site::BuildSiteArgs {
+        registry_dir: reg_dir.clone(),
+        out_dir: out_dir.clone(),
+        prev_sequence: 0,
+        existing_packages_dir: Some(existing),
+        signing_key: Some(sk_bytes),
+        ttl_days: 30,
+        site_dir: None,
+        allow_unsigned_dry_run: false,
+    })
+    .expect("build base site");
+
+    let resign = |index: &crate::schema::VaultIndex| {
+        let raw = serde_json::to_vec_pretty(index).expect("encode index");
+        let sig = sign_vault_index(&raw, index.sequence, 100, 200, &sk_bytes).expect("sign index");
+        std::fs::write(out_dir.join("index.json"), &raw).expect("write index");
+        std::fs::write(
+            out_dir.join("index.sig.json"),
+            serde_json::to_vec_pretty(&sig).expect("encode sig"),
+        )
+        .expect("write sig");
+    };
+
+    let base: crate::schema::VaultIndex =
+        serde_json::from_slice(&std::fs::read(out_dir.join("index.json")).expect("read index"))
+            .expect("parse index");
+    let mut bad_rev = base.clone();
+    bad_rev.revoked.push(crate::schema::VaultRevocation {
+        plugin_id: "com.example.multi".to_owned(),
+        version: "bad-range".to_owned(),
+        severity: crate::schema::VaultRevocationSeverity::Block,
+        reason: "test".to_owned(),
+        revoked_at_unix: 100,
+    });
+    resign(&bad_rev);
+    assert!(crate::site::verify_site(&out_dir, &reg_dir.join("keys.toml"), 1).is_err());
+
+    let mut bad_cap = base;
+    bad_cap.plugins[0].releases[0]
+        .capabilities
+        .push(crate::schema::VaultCapabilityPreview {
+            key: "net.http".to_owned(),
+            risk: "High".to_owned(),
+            summary: "x".repeat(257),
+        });
+    resign(&bad_cap);
+    assert!(crate::site::verify_site(&out_dir, &reg_dir.join("keys.toml"), 1).is_err());
+}

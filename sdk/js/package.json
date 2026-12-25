@@ -8,7 +8,8 @@
   "files": [
     "index.mjs",
     "singularity-plugin-sdk.js",
-    "singularity-plugin-sdk.d.ts"
+    "singularity-plugin-sdk.d.ts",
+    "singularity-plugin-global.d.ts"
   ],
   "license": "MIT"
 }
