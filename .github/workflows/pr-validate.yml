@@ -6,6 +6,7 @@ on:
     paths:
       - "registry/**"
       - "plugins/**"
+      - "sdk/**"
       - "tools/**"
       - ".github/workflows/**"
 
@@ -68,10 +69,12 @@ jobs:
       - name: Format, lint & test official Rust plugins
         run: |
           set -euo pipefail
-          for p in pomodoro calculator llm-chat markdown-vault live-chart shader-canvas; do
-            echo "=== Checking plugins/$p ==="
+          for manifest in plugins/*/Cargo.toml; do
+            [ -f "$manifest" ] || continue
+            p="$(dirname "$manifest")"
+            echo "=== Checking $p ==="
             (
-              cd "plugins/$p"
+              cd "$p"
               cargo fmt --check
               cargo clippy --all-targets -- -D warnings
               cargo clippy --target wasm32-unknown-unknown --release -- -D warnings

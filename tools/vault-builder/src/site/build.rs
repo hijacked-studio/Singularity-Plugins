@@ -121,18 +121,15 @@ fn build_plugin_entry(
     entry: &PluginRegistryFile,
 ) -> Result<VaultPluginEntry, String> {
     let icon_path = copy_plugin_icon(entry, registry_dir, ctx.out_dir)?;
-    let mut releases = Vec::with_capacity(entry.releases.len());
-    let mut surfaces = None;
+    let mut built = Vec::with_capacity(entry.releases.len());
     for rel in &entry.releases {
-        let (release_entry, pkg_surfaces) = build_release_entry(ctx, entry, rel)?;
-        if surfaces.is_none() {
-            surfaces = Some(pkg_surfaces);
-        }
-        releases.push(release_entry);
+        built.push(build_release_entry(ctx, entry, rel)?);
     }
-    releases.sort_by(|a, b| {
+    built.sort_by(|(a, _), (b, _)| {
         compare_semver(&a.version, &b.version).unwrap_or(std::cmp::Ordering::Equal)
     });
+    let surfaces = built.last().map(|(_, s)| *s).unwrap_or_default();
+    let releases = built.into_iter().map(|(r, _)| r).collect();
     Ok(VaultPluginEntry {
         id: entry.id.clone(),
         name: entry.name.clone(),
@@ -146,7 +143,7 @@ fn build_plugin_entry(
         categories: entry.categories.clone(),
         tags: entry.tags.clone(),
         icon_path,
-        surfaces: surfaces.unwrap_or_default(),
+        surfaces,
         featured: entry.featured,
         releases,
     })
