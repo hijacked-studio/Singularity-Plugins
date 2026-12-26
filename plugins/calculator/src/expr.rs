@@ -1,9 +1,11 @@
 //! Bounded recursive-descent math expression evaluator (zero external crates, zero panics).
 
+use crate::expr_funcs::{apply_func_args, check_finite, eval_pow, factorial, lookup_constant};
 use crate::state::AngleUnit;
 
-const MAX_EXPR_BYTES: usize = 256;
+const MAX_EXPR_BYTES: usize = 512;
 const MAX_DEPTH: usize = 32;
+const MAX_CALL_ARGS: usize = 16;
 
 #[derive(Clone, Copy)]
 pub(crate) struct EvalEnv {
@@ -23,6 +25,10 @@ enum Token {
     Percent,
     Caret,
     Bang,
+    Square,
+    Cube,
+    Degree,
+    Comma,
     LParen,
     RParen,
 }
@@ -48,13 +54,7 @@ pub(crate) fn eval(input: &str, env: EvalEnv) -> Result<f64, &'static str> {
     if parser.pos < parser.tokens.len() {
         return Err("Unexpected trailing token");
     }
-    if val.is_infinite() {
-        return Err("Overflow");
-    }
-    if !val.is_finite() {
-        return Err("Math domain error");
-    }
-    Ok(if val == 0.0 { 0.0 } else { val })
+    check_finite(val)
 }
 
 fn tokenize(input: &str) -> Result<Vec<Token>, &'static str> {
@@ -79,28 +79,43 @@ fn tokenize(input: &str) -> Result<Vec<Token>, &'static str> {
             i = next;
             continue;
         }
+        if ch == '*' && chars.get(i + 1) == Some(&'*') {
+            out.push(Token::Caret);
+            i += 2;
+            continue;
+        }
         let tok = match ch {
             '+' => Token::Plus,
-            '-' | '−' => Token::Minus,
-            '*' | '×' => Token::Star,
+            '-' | '−' | '–' => Token::Minus,
+            '*' | '×' | '·' | '∗' => Token::Star,
             '/' | '÷' => Token::Slash,
             '%' => Token::Percent,
             '^' => Token::Caret,
             '!' => Token::Bang,
+            '²' => Token::Square,
+            '³' => Token::Cube,
+            '°' => Token::Degree,
+            ',' => Token::Comma,
             '(' => Token::LParen,
             ')' => Token::RParen,
             'π' => Token::Ident("pi".to_owned()),
+            'τ' => Token::Ident("tau".to_owned()),
+            'φ' => Token::Ident("phi".to_owned()),
             '√' => Token::Ident("sqrt".to_owned()),
-            ',' => {
-                i += 1;
-                continue;
-            }
             _ => return Err("Invalid character"),
         };
         out.push(tok);
         i += 1;
     }
     Ok(out)
+}
+
+fn has_exponent_ahead(chars: &[char], idx: usize) -> bool {
+    match chars.get(idx + 1) {
+        Some(c) if c.is_ascii_digit() => true,
+        Some('+' | '-') => matches!(chars.get(idx + 2), Some(d) if d.is_ascii_digit()),
+        _ => false,
+    }
 }
 
 fn read_number(chars: &[char], start: usize) -> Result<(f64, usize), &'static str> {
@@ -113,17 +128,13 @@ fn read_number(chars: &[char], start: usize) -> Result<(f64, usize), &'static st
         } else if c == '.' && !seen_dot {
             seen_dot = true;
             i += 1;
-        } else if matches!(c, 'e' | 'E') && i > start {
+        } else if matches!(c, 'e' | 'E') && i > start && has_exponent_ahead(chars, i) {
             i += 1;
             if i < chars.len() && matches!(chars[i], '+' | '-') {
                 i += 1;
             }
-            let exp_start = i;
             while i < chars.len() && chars[i].is_ascii_digit() {
                 i += 1;
-            }
-            if i == exp_start {
-                return Err("Invalid exponent");
             }
             break;
         } else {
@@ -161,6 +172,14 @@ impl Parser<'_> {
         self.tokens.get(self.pos)
     }
 
+    fn peek_at(&self, offset: usize) -> Option<&Token> {
+        self.tokens.get(self.pos + offset)
+    }
+
+    fn prev(&self) -> Option<&Token> {
+        self.pos.checked_sub(1).and_then(|i| self.tokens.get(i))
+    }
+
     fn next(&mut self) -> Option<&Token> {
         let tok = self.tokens.get(self.pos);
         if tok.is_some() {
@@ -178,16 +197,16 @@ impl Parser<'_> {
 
     fn parse_add_sub(&mut self, depth: usize) -> Result<f64, &'static str> {
         Self::check_depth(depth)?;
-        let mut lhs = self.parse_mul_div(depth + 1)?;
+        let mut lhs = self.parse_mul_div(depth)?;
         while let Some(op) = self.peek().cloned() {
             match op {
                 Token::Plus => {
                     self.next();
-                    lhs += self.parse_mul_div(depth + 1)?;
+                    lhs = check_finite(lhs + self.parse_mul_div(depth)?)?;
                 }
                 Token::Minus => {
                     self.next();
-                    lhs -= self.parse_mul_div(depth + 1)?;
+                    lhs = check_finite(lhs - self.parse_mul_div(depth)?)?;
                 }
                 _ => break,
             }
@@ -197,31 +216,44 @@ impl Parser<'_> {
 
     fn parse_mul_div(&mut self, depth: usize) -> Result<f64, &'static str> {
         Self::check_depth(depth)?;
-        let mut lhs = self.parse_unary(depth + 1)?;
+        let mut lhs = self.parse_unary(depth)?;
         while let Some(op) = self.peek().cloned() {
             match op {
                 Token::Star => {
                     self.next();
-                    lhs *= self.parse_unary(depth + 1)?;
+                    lhs = check_finite(lhs * self.parse_unary(depth)?)?;
                 }
                 Token::Slash => {
                     self.next();
-                    let rhs = self.parse_unary(depth + 1)?;
+                    let rhs = self.parse_unary(depth)?;
                     if rhs == 0.0 {
                         return Err("Division by zero");
                     }
-                    lhs /= rhs;
+                    lhs = check_finite(lhs / rhs)?;
                 }
                 Token::Percent => {
                     self.next();
-                    let rhs = self.parse_unary(depth + 1)?;
+                    let rhs = self.parse_unary(depth)?;
                     if rhs == 0.0 {
                         return Err("Division by zero");
                     }
-                    lhs %= rhs;
+                    lhs = check_finite(lhs % rhs)?;
                 }
-                Token::LParen | Token::Ident(_) | Token::Num(_) => {
-                    lhs *= self.parse_unary(depth + 1)?;
+                Token::Ident(ref name)
+                    if name == "mod" && !matches!(self.peek_at(1), Some(Token::LParen)) =>
+                {
+                    self.next();
+                    let rhs = self.parse_unary(depth)?;
+                    if rhs == 0.0 {
+                        return Err("Division by zero");
+                    }
+                    lhs = check_finite(lhs % rhs)?;
+                }
+                Token::LParen | Token::Ident(_) => {
+                    lhs = check_finite(lhs * self.parse_unary(depth)?)?;
+                }
+                Token::Num(_) if !matches!(self.prev(), Some(Token::Num(_))) => {
+                    lhs = check_finite(lhs * self.parse_unary(depth)?)?;
                 }
                 _ => break,
             }
@@ -240,35 +272,58 @@ impl Parser<'_> {
                 self.next();
                 Ok(-self.parse_unary(depth + 1)?)
             }
-            _ => self.parse_power(depth + 1),
+            _ => self.parse_power(depth),
         }
     }
 
     fn parse_power(&mut self, depth: usize) -> Result<f64, &'static str> {
         Self::check_depth(depth)?;
-        let base = self.parse_postfix(depth + 1)?;
+        let base = self.parse_postfix(depth)?;
         if matches!(self.peek(), Some(Token::Caret)) {
             self.next();
             let exp = self.parse_unary(depth + 1)?;
-            let res = base.powf(exp);
-            if res.is_infinite() {
-                return Err("Overflow");
-            }
-            if !res.is_finite() {
-                return Err("Math domain error");
-            }
-            return Ok(res);
+            return eval_pow(base, exp);
         }
         Ok(base)
     }
 
     fn parse_postfix(&mut self, depth: usize) -> Result<f64, &'static str> {
-        let mut val = self.parse_primary(depth + 1)?;
-        while matches!(self.peek(), Some(Token::Bang)) {
-            self.next();
-            val = factorial(val)?;
+        let mut val = self.parse_primary(depth)?;
+        loop {
+            match self.peek() {
+                Some(Token::Bang) => {
+                    self.next();
+                    val = factorial(val)?;
+                }
+                Some(Token::Square) => {
+                    self.next();
+                    val = check_finite(val * val)?;
+                }
+                Some(Token::Cube) => {
+                    self.next();
+                    val = check_finite(val * val * val)?;
+                }
+                Some(Token::Degree) => {
+                    self.next();
+                    if self.env.angle == AngleUnit::Rad {
+                        val = val.to_radians();
+                    }
+                }
+                Some(Token::Percent) if !self.percent_is_binary() => {
+                    self.next();
+                    val /= 100.0;
+                }
+                _ => break,
+            }
         }
         Ok(val)
+    }
+
+    fn percent_is_binary(&self) -> bool {
+        matches!(
+            self.peek_at(1),
+            Some(Token::Num(_) | Token::Ident(_) | Token::LParen)
+        )
     }
 
     fn parse_primary(&mut self, depth: usize) -> Result<f64, &'static str> {
@@ -291,85 +346,39 @@ impl Parser<'_> {
     }
 
     fn parse_ident(&mut self, name: &str, depth: usize) -> Result<f64, &'static str> {
-        match name {
-            "pi" => return Ok(std::f64::consts::PI),
-            "e" => return Ok(std::f64::consts::E),
-            "ans" => return Ok(self.env.ans),
-            "mem" => return Ok(self.env.mem),
-            _ => {}
+        if let Some(c) = lookup_constant(name, self.env) {
+            return Ok(c);
         }
-        let arg = if matches!(self.peek(), Some(Token::LParen)) {
+        if matches!(self.peek(), Some(Token::LParen)) {
             self.next();
-            let inner = self.parse_add_sub(depth + 1)?;
-            if !matches!(self.next(), Some(Token::RParen)) {
-                return Err("Missing closing ')'");
-            }
-            inner
-        } else {
-            self.parse_unary(depth + 1)?
-        };
-        apply_func(name, arg, self.env.angle)
-    }
-}
-
-pub(crate) fn apply_func(name: &str, arg: f64, angle: AngleUnit) -> Result<f64, &'static str> {
-    let to_rad = |v: f64| match angle {
-        AngleUnit::Deg => v.to_radians(),
-        AngleUnit::Rad => v,
-    };
-    let from_rad = |v: f64| match angle {
-        AngleUnit::Deg => v.to_degrees(),
-        AngleUnit::Rad => v,
-    };
-    let res = match name {
-        "sin" => snap_zero(to_rad(arg).sin()),
-        "cos" => snap_zero(to_rad(arg).cos()),
-        "tan" => {
-            let rad = to_rad(arg);
-            if rad.cos().abs() < 1e-13 {
-                return Err("Undefined tangent");
-            }
-            snap_zero(rad.tan())
+            let args = self.parse_arg_list(depth + 1)?;
+            return apply_func_args(name, &args, self.env.angle);
         }
-        "asin" if (-1.0..=1.0).contains(&arg) => snap_zero(from_rad(arg.asin())),
-        "acos" if (-1.0..=1.0).contains(&arg) => snap_zero(from_rad(arg.acos())),
-        "atan" => snap_zero(from_rad(arg.atan())),
-        "sqrt" if arg >= 0.0 => arg.sqrt(),
-        "sqrt" => return Err("Negative square root"),
-        "abs" => arg.abs(),
-        "ln" if arg > 0.0 => arg.ln(),
-        "log" if arg > 0.0 => arg.log10(),
-        "asin" | "acos" | "ln" | "log" => return Err("Domain error"),
-        "exp" => arg.exp(),
-        "floor" => arg.floor(),
-        "ceil" => arg.ceil(),
-        "round" => arg.round(),
-        _ => return Err("Unknown function"),
-    };
-    if res.is_infinite() {
-        Err("Overflow")
-    } else if !res.is_finite() {
-        Err("Math domain error")
-    } else {
-        Ok(res)
+        let arg = self.parse_unary(depth + 1)?;
+        apply_func_args(name, &[arg], self.env.angle)
     }
-}
 
-pub(crate) fn factorial(v: f64) -> Result<f64, &'static str> {
-    if !v.is_finite() || v < 0.0 || v.fract().abs() > 1e-12 {
-        return Err("Invalid factorial");
+    fn parse_arg_list(&mut self, depth: usize) -> Result<Vec<f64>, &'static str> {
+        if matches!(self.peek(), Some(Token::RParen)) {
+            self.next();
+            return Ok(Vec::new());
+        }
+        let mut args = Vec::new();
+        loop {
+            if args.len() >= MAX_CALL_ARGS {
+                return Err("Too many arguments");
+            }
+            args.push(self.parse_add_sub(depth)?);
+            match self.peek() {
+                Some(Token::Comma) => {
+                    self.next();
+                }
+                Some(Token::RParen) => {
+                    self.next();
+                    return Ok(args);
+                }
+                _ => return Err("Missing closing ')'"),
+            }
+        }
     }
-    let n = v.round() as u32;
-    if n > 170 {
-        return Err("Overflow");
-    }
-    let mut acc = 1.0_f64;
-    for k in 2..=n {
-        acc *= f64::from(k);
-    }
-    Ok(acc)
-}
-
-fn snap_zero(v: f64) -> f64 {
-    if v.abs() < 1e-13 { 0.0 } else { v }
 }

@@ -5,6 +5,7 @@
 //! and Pin to Canvas (`board_write`).
 
 mod expr;
+mod expr_funcs;
 mod json;
 mod state;
 mod state_kv;
@@ -12,6 +13,7 @@ mod state_ops;
 #[cfg(test)]
 mod tests;
 mod ui;
+mod ui_keys;
 
 use std::cell::RefCell;
 

@@ -1,49 +1,12 @@
 //! Arithmetic, scientific, memory, expression, and history operations on `CalcApp`.
 
 use crate::expr::{self, EvalEnv};
+use crate::expr_funcs;
 use crate::json::format_f64;
-use crate::state::{AngleUnit, CalcApp, HistoryEntry, MAX_HISTORY};
+use crate::state::{CalcApp, HistoryEntry, LastEval, MAX_HISTORY};
 use crate::ui;
 
 impl CalcApp {
-    pub(super) fn apply_memory(&mut self, node_id: u32) {
-        let cur = self.current_value();
-        match node_id {
-            ui::NODE_MEM_MC => {
-                self.memory = 0.0;
-                self.has_memory = false;
-            }
-            ui::NODE_MEM_MR if self.has_memory => {
-                self.display = format_f64(self.memory);
-                self.fresh = true;
-            }
-            ui::NODE_MEM_MP => {
-                self.memory = if self.has_memory {
-                    self.memory + cur
-                } else {
-                    cur
-                };
-                self.has_memory = true;
-                self.fresh = true;
-            }
-            ui::NODE_MEM_MM => {
-                self.memory = if self.has_memory {
-                    self.memory - cur
-                } else {
-                    -cur
-                };
-                self.has_memory = true;
-                self.fresh = true;
-            }
-            ui::NODE_MEM_MS => {
-                self.memory = cur;
-                self.has_memory = true;
-                self.fresh = true;
-            }
-            _ => {}
-        }
-    }
-
     pub(super) fn apply_sci_or_keypad(&mut self, node_id: u32) -> Option<bool> {
         if let Some(sci_key) = ui::sci_key_for_node(node_id) {
             return Some(self.apply_sci(sci_key));
@@ -53,6 +16,9 @@ impl CalcApp {
     }
 
     fn apply_sci(&mut self, key: &str) -> bool {
+        if !self.expr_draft.is_empty() {
+            return self.apply_sci_to_draft(key);
+        }
         match key {
             "pi" => {
                 self.display = format_f64(std::f64::consts::PI);
@@ -64,10 +30,11 @@ impl CalcApp {
                 self.fresh = true;
                 false
             }
-            "(" | ")" => {
-                self.expr_draft.push_str(key);
+            "(" => {
+                self.start_paren_draft();
                 false
             }
+            ")" => false,
             "pow" => {
                 self.push_op('^');
                 false
@@ -80,21 +47,54 @@ impl CalcApp {
                     Ok(1.0 / x)
                 }
             }),
-            "fact" => self.apply_unary_custom("fact", expr::factorial),
+            "fact" => self.apply_unary_custom("fact", expr_funcs::factorial),
             fn_name => {
                 let unit = self.angle;
-                let suffix = if matches!(fn_name, "sin" | "cos" | "tan") && unit == AngleUnit::Deg {
-                    "°"
-                } else {
-                    ""
-                };
-                let label = format!("{fn_name}({}{suffix})", self.display);
+                let label = format!("{fn_name}({})", self.display);
+                self.last_eval = Some(LastEval {
+                    expr: label.clone(),
+                    ans: self.last_ans,
+                    mem: self.memory,
+                });
                 self.finish_unary(
                     &label,
-                    expr::apply_func(fn_name, self.current_value(), unit),
+                    expr_funcs::apply_func(fn_name, self.current_value(), unit),
                 )
             }
         }
+    }
+
+    fn start_paren_draft(&mut self) {
+        if let Some(op) = self.pending_op.take() {
+            if self.fresh {
+                self.expr_draft = format!("{} {op} (", format_f64(self.acc));
+            } else {
+                self.expr_draft = format!("{} {op} {}(", format_f64(self.acc), self.display);
+            }
+            self.fresh = true;
+        } else if !self.fresh && self.display != "Error" {
+            self.expr_draft = format!("{}(", self.display);
+            self.fresh = true;
+        } else {
+            self.expr_draft.push('(');
+        }
+    }
+
+    fn apply_sci_to_draft(&mut self, key: &str) -> bool {
+        match key {
+            "pi" => self.expr_draft.push_str("pi"),
+            "e" => self.expr_draft.push('e'),
+            "(" | ")" => self.expr_draft.push_str(key),
+            "pow" => self.expr_draft.push('^'),
+            "sq" => self.expr_draft.push_str("^2"),
+            "inv" => self.expr_draft.push_str("^(-1)"),
+            "fact" => self.expr_draft.push('!'),
+            fn_name => {
+                self.expr_draft.push_str(fn_name);
+                self.expr_draft.push('(');
+            }
+        }
+        false
     }
 
     fn apply_unary_custom(
@@ -110,6 +110,11 @@ impl CalcApp {
         } else {
             format!("({})²", self.display)
         };
+        self.last_eval = Some(LastEval {
+            expr: expr_str.clone(),
+            ans: self.last_ans,
+            mem: self.memory,
+        });
         self.finish_unary(&expr_str, f(cur))
     }
 
@@ -119,6 +124,7 @@ impl CalcApp {
                 let formatted = format_f64(v);
                 self.expr_line = format!("{expr_label} =");
                 self.display = formatted.clone();
+                self.status = None;
                 self.last_ans = v;
                 self.acc = v;
                 self.pending_op = None;
@@ -138,6 +144,9 @@ impl CalcApp {
     }
 
     pub(crate) fn apply_key(&mut self, key: char) -> bool {
+        if !self.expr_draft.is_empty() {
+            return self.apply_key_to_draft(key);
+        }
         match key {
             '0'..='9' => {
                 self.push_digit(key);
@@ -151,13 +160,7 @@ impl CalcApp {
                 self.push_op(key);
                 false
             }
-            '=' => {
-                if !self.expr_draft.trim().is_empty() {
-                    self.evaluate_expression_input()
-                } else {
-                    self.evaluate_pending()
-                }
-            }
+            '=' => self.evaluate_pending(),
             'C' => {
                 self.clear_entry_or_all();
                 false
@@ -182,7 +185,36 @@ impl CalcApp {
         }
     }
 
+    fn apply_key_to_draft(&mut self, key: char) -> bool {
+        match key {
+            '0'..='9' | '.' | '+' | '-' | '*' | '/' | '^' | '%' => {
+                self.expr_draft.push(key);
+                false
+            }
+            '=' => self.evaluate_expression_input(),
+            'B' => {
+                self.expr_draft.pop();
+                false
+            }
+            'C' => {
+                self.expr_draft.clear();
+                self.status = None;
+                false
+            }
+            'S' => {
+                if let Some(rest) = self.expr_draft.strip_prefix('-') {
+                    self.expr_draft = rest.to_owned();
+                } else {
+                    self.expr_draft.insert(0, '-');
+                }
+                false
+            }
+            _ => false,
+        }
+    }
+
     fn clear_entry_or_all(&mut self) {
+        self.status = None;
         if self.clear_label() == "CE" {
             self.display = "0".to_owned();
             self.fresh = true;
@@ -193,6 +225,7 @@ impl CalcApp {
             self.display = "0".to_owned();
             self.expr_line.clear();
             self.expr_draft.clear();
+            self.last_eval = None;
         }
     }
 
@@ -268,6 +301,11 @@ impl CalcApp {
         let lhs = self.acc;
         let rhs = self.current_value();
         let expr_label = format!("{} {} {}", format_f64(lhs), op_glyph(op), format_f64(rhs));
+        self.last_eval = Some(LastEval {
+            expr: expr_label.clone(),
+            ans: self.last_ans,
+            mem: self.memory,
+        });
         match apply_binop(lhs, op, rhs) {
             Ok(v) => self.commit_result(&expr_label, v, false),
             Err(msg) => {
@@ -287,6 +325,11 @@ impl CalcApp {
             ans: self.last_ans,
             mem: self.memory,
         };
+        self.last_eval = Some(LastEval {
+            expr: expr_text.clone(),
+            ans: self.last_ans,
+            mem: self.memory,
+        });
         match expr::eval(&expr_text, env) {
             Ok(v) => self.commit_result(&expr_text, v, true),
             Err(msg) => {
@@ -300,6 +343,7 @@ impl CalcApp {
         let res_str = format_f64(v);
         self.expr_line = format!("{expr_label} =");
         self.display = res_str.clone();
+        self.status = None;
         if clear_draft {
             self.expr_draft.clear();
         }
@@ -324,26 +368,19 @@ impl CalcApp {
 }
 
 fn apply_binop(lhs: f64, op: char, rhs: f64) -> Result<f64, &'static str> {
-    let res = match op {
-        '+' => lhs + rhs,
-        '-' => lhs - rhs,
-        '*' => lhs * rhs,
+    match op {
+        '+' => expr_funcs::check_finite(lhs + rhs),
+        '-' => expr_funcs::check_finite(lhs - rhs),
+        '*' => expr_funcs::check_finite(lhs * rhs),
         '/' => {
             if rhs == 0.0 {
                 return Err("Division by zero");
             }
-            lhs / rhs
+            expr_funcs::check_finite(lhs / rhs)
         }
-        '^' => lhs.powf(rhs),
-        _ => rhs,
-    };
-    if res.is_infinite() {
-        return Err("Overflow");
+        '^' => expr_funcs::eval_pow(lhs, rhs),
+        _ => Ok(rhs),
     }
-    if !res.is_finite() {
-        return Err("Math domain error");
-    }
-    Ok(if res == 0.0 { 0.0 } else { res })
 }
 
 fn op_glyph(op: char) -> &'static str {
