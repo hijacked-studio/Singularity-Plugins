@@ -34,3 +34,13 @@ source_commit = "3e91b2a718e59315bb607b220444b37bfe142817"
 source_subdir = "plugins/calculator"
 build_kind = "rust_wasm"
 platforms = ["desktop", "web", "android"]
+
+[[releases]]
+version = "2.1.0"
+published_at_unix = 1798285345
+changelog = "Added log10/log2/log(x,base)/cbrt/hyperbolic/multi-arg scientific functions, fixed parser nesting depth and scientific notation lookahead, defaulted angle unit to RAD with a 2-option DEG|RAD switch that auto-recalculates on toggle, fixed Scientific paren keypad expression entry and error clearing, and added history expression edit recall."
+source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
+source_commit = "0e53cec82d9116e85f9a69929676805a58f93cc1"
+source_subdir = "plugins/calculator"
+build_kind = "rust_wasm"
+platforms = ["desktop", "web", "android"]
