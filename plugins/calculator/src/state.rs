@@ -1,6 +1,6 @@
 //! State machine and event dispatch for the Calculator v2.0.0 HUD overlay.
 
-use crate::json::{self, JsonWriter};
+use crate::json::{self, JsonWriter, format_f64};
 use crate::ui;
 
 pub(crate) const KV_KEY: &str = "calc_state_v2";
@@ -24,6 +24,13 @@ pub(crate) struct HistoryEntry {
     pub(crate) result: String,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct LastEval {
+    pub(crate) expr: String,
+    pub(crate) ans: f64,
+    pub(crate) mem: f64,
+}
+
 pub(crate) struct CalcApp {
     pub(crate) acc: f64,
     pub(crate) pending_op: Option<char>,
@@ -36,6 +43,7 @@ pub(crate) struct CalcApp {
     pub(crate) mode: CalcMode,
     pub(crate) angle: AngleUnit,
     pub(crate) expr_draft: String,
+    pub(crate) last_eval: Option<LastEval>,
     pub(crate) history: Vec<HistoryEntry>,
     pub(crate) history_open: bool,
     pub(crate) status: Option<(String, bool)>,
@@ -54,8 +62,9 @@ impl CalcApp {
             memory: 0.0,
             has_memory: false,
             mode: CalcMode::Standard,
-            angle: AngleUnit::Deg,
+            angle: AngleUnit::Rad,
             expr_draft: String::new(),
+            last_eval: None,
             history: Vec::new(),
             history_open: false,
             status: None,
@@ -64,7 +73,7 @@ impl CalcApp {
     }
 
     pub(crate) fn clear_label(&self) -> &'static str {
-        if !self.fresh && self.pending_op.is_some() {
+        if !self.expr_draft.is_empty() || (!self.fresh && self.pending_op.is_some()) {
             "CE"
         } else {
             "AC"
@@ -116,6 +125,7 @@ impl CalcApp {
                 "{}".to_owned()
             }
             Some("submitted") if node_id == ui::NODE_EXPR_INPUT => {
+                self.status = None;
                 self.expr_draft = json::extract_str(ev, "value").unwrap_or_default();
                 let changed = self.evaluate_expression_input();
                 self.outcome_tree(changed.then(|| self.kv_set_req()))
@@ -129,6 +139,19 @@ impl CalcApp {
                 };
                 self.outcome_tree(Some(self.kv_set_req()))
             }
+            Some("selected") if node_id == ui::NODE_ANGLE_TABS => {
+                let idx = json::extract_u32(ev, "index").unwrap_or(1);
+                let next = if idx == 0 {
+                    AngleUnit::Deg
+                } else {
+                    AngleUnit::Rad
+                };
+                if next != self.angle {
+                    self.angle = next;
+                    self.recalculate_for_angle_change();
+                }
+                self.outcome_tree(Some(self.kv_set_req()))
+            }
             Some("toggled") if node_id == ui::NODE_HISTORY_COLLAPSIBLE => {
                 self.history_open = json::extract_bool(ev, "checked").unwrap_or(false);
                 self.outcome_tree(None)
@@ -140,13 +163,6 @@ impl CalcApp {
 
     fn handle_click(&mut self, node_id: u32) -> String {
         self.status = None;
-        if node_id == ui::NODE_BTN_ANGLE {
-            self.angle = match self.angle {
-                AngleUnit::Deg => AngleUnit::Rad,
-                AngleUnit::Rad => AngleUnit::Deg,
-            };
-            return self.outcome_tree(Some(self.kv_set_req()));
-        }
         if node_id == ui::NODE_BTN_PIN {
             return self.build_pin_outcome();
         }
@@ -161,10 +177,25 @@ impl CalcApp {
             if let Some(entry) = self.history.get(idx).cloned() {
                 self.display = entry.result;
                 self.expr_line = format!("{} =", entry.expr);
+                self.last_eval = Some(LastEval {
+                    expr: entry.expr,
+                    ans: self.last_ans,
+                    mem: self.memory,
+                });
                 self.fresh = true;
                 self.pending_op = None;
                 self.acc = self.current_value();
                 return self.outcome_tree(Some(self.kv_set_req()));
+            }
+            return "{}".to_owned();
+        }
+        if (ui::NODE_HISTORY_EDIT_BASE..ui::NODE_HISTORY_EDIT_BASE + MAX_HISTORY as u32)
+            .contains(&node_id)
+        {
+            let idx = (node_id - ui::NODE_HISTORY_EDIT_BASE) as usize;
+            if let Some(entry) = self.history.get(idx).cloned() {
+                self.expr_draft = entry.expr;
+                return self.outcome_tree(None);
             }
             return "{}".to_owned();
         }
@@ -176,6 +207,94 @@ impl CalcApp {
             return self.outcome_tree(save_kv.then(|| self.kv_set_req()));
         }
         "{}".to_owned()
+    }
+
+    fn recalculate_for_angle_change(&mut self) {
+        if !self.fresh || self.pending_op.is_some() {
+            return;
+        }
+        let Some(last) = self.last_eval.clone() else {
+            return;
+        };
+        if !self.expr_draft.is_empty() && self.expr_draft.trim() != last.expr {
+            return;
+        }
+        let env = crate::expr::EvalEnv {
+            angle: self.angle,
+            ans: last.ans,
+            mem: last.mem,
+        };
+        match crate::expr::eval(&last.expr, env) {
+            Ok(v) => {
+                let res_str = format_f64(v);
+                self.expr_line = format!("{} =", last.expr);
+                self.display = res_str.clone();
+                self.status = None;
+                self.expr_draft.clear();
+                self.last_ans = v;
+                self.acc = v;
+                if let Some(first) = self.history.first_mut()
+                    && first.expr == last.expr
+                {
+                    first.result = res_str;
+                } else {
+                    self.history.insert(
+                        0,
+                        HistoryEntry {
+                            expr: last.expr,
+                            result: res_str,
+                        },
+                    );
+                    self.history.truncate(MAX_HISTORY);
+                }
+            }
+            Err(msg) => {
+                self.display = "Error".to_owned();
+                self.status = Some((msg.to_owned(), true));
+            }
+        }
+    }
+
+    fn apply_memory(&mut self, node_id: u32) {
+        let cur = self.current_value();
+        match node_id {
+            ui::NODE_MEM_MC => {
+                self.memory = 0.0;
+                self.has_memory = false;
+            }
+            ui::NODE_MEM_MR if self.has_memory => {
+                if !self.expr_draft.is_empty() {
+                    self.expr_draft.push_str(&format_f64(self.memory));
+                } else {
+                    self.display = format_f64(self.memory);
+                    self.fresh = true;
+                }
+            }
+            ui::NODE_MEM_MP => {
+                self.memory = if self.has_memory {
+                    self.memory + cur
+                } else {
+                    cur
+                };
+                self.has_memory = true;
+                self.fresh = true;
+            }
+            ui::NODE_MEM_MM => {
+                self.memory = if self.has_memory {
+                    self.memory - cur
+                } else {
+                    -cur
+                };
+                self.has_memory = true;
+                self.fresh = true;
+            }
+            ui::NODE_MEM_MS => {
+                self.memory = cur;
+                self.has_memory = true;
+                self.fresh = true;
+            }
+            _ => {}
+        }
     }
 
     fn build_pin_outcome(&mut self) -> String {

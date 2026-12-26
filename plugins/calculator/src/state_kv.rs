@@ -1,7 +1,7 @@
 //! `storage_kv` serialization and restoration for `CalcApp`.
 
 use crate::json::{self, JsonWriter};
-use crate::state::{AngleUnit, CalcApp, CalcMode, KV_KEY, MAX_HISTORY};
+use crate::state::{AngleUnit, CalcApp, CalcMode, KV_KEY, LastEval, MAX_HISTORY};
 
 impl CalcApp {
     pub(super) fn kv_set_req(&self) -> String {
@@ -55,10 +55,10 @@ impl CalcApp {
             };
         }
         if let Some(a) = json::extract_str(raw, "angle") {
-            self.angle = if a == "rad" {
-                AngleUnit::Rad
-            } else {
+            self.angle = if a == "deg" {
                 AngleUnit::Deg
+            } else {
+                AngleUnit::Rad
             };
         }
         if let Some(d) = json::extract_str(raw, "display")
@@ -79,6 +79,15 @@ impl CalcApp {
         if let Some(has_mem) = json::extract_bool(raw, "has_memory") {
             self.has_memory = has_mem;
         }
+        self.last_eval = self
+            .expr_line
+            .strip_suffix(" =")
+            .filter(|s| !s.is_empty())
+            .map(|s| LastEval {
+                expr: s.to_owned(),
+                ans: 0.0,
+                mem: self.memory,
+            });
         self.history = json::extract_history(raw, MAX_HISTORY);
         self.fresh = true;
     }

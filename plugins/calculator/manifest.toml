@@ -1,6 +1,6 @@
 id = "com.singularity.calculator"
 name = "Calculator"
-version = "2.0.0"
+version = "2.1.0"
 description = "Floating HUD overlay calculator with Standard & Scientific modes, expression input, memory registers, persistent history tape, and 1-click Pin to Canvas."
 
 [api_version]

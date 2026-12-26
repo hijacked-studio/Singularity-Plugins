@@ -1,11 +1,15 @@
-//! Tier-4 `PluginUiTree` builder for the Calculator v2.0.0 floating HUD overlay.
+//! Tier-4 `PluginUiTree` builder for the Calculator v2.1.0 floating HUD overlay.
 
 use crate::json::{format_f64, push_escaped};
 use crate::state::{AngleUnit, CalcApp, CalcMode};
+pub(crate) use crate::ui_keys::{
+    KEYPAD_ROWS, NODE_KEY_BASE, NODE_SCI_BASE, SCI_ROWS, keypad_key_for_node, sci_key_for_node,
+    truncate_chars, truncate_utf8,
+};
 
 pub(crate) const NODE_ROOT: u32 = 1;
 pub(crate) const NODE_TABS: u32 = 10;
-pub(crate) const NODE_BTN_ANGLE: u32 = 11;
+pub(crate) const NODE_ANGLE_TABS: u32 = 11;
 pub(crate) const NODE_BTN_COPY: u32 = 12;
 pub(crate) const NODE_BTN_PIN: u32 = 13;
 pub(crate) const NODE_EXPR_INPUT: u32 = 20;
@@ -14,112 +18,32 @@ pub(crate) const NODE_MEM_MR: u32 = 31;
 pub(crate) const NODE_MEM_MP: u32 = 32;
 pub(crate) const NODE_MEM_MM: u32 = 33;
 pub(crate) const NODE_MEM_MS: u32 = 34;
-pub(crate) const NODE_SCI_BASE: u32 = 100;
-pub(crate) const NODE_KEY_BASE: u32 = 200;
 pub(crate) const NODE_HISTORY_COLLAPSIBLE: u32 = 300;
 pub(crate) const NODE_HISTORY_CLEAR: u32 = 301;
 pub(crate) const NODE_HISTORY_ROW_BASE: u32 = 310;
+pub(crate) const NODE_HISTORY_EDIT_BASE: u32 = 340;
+pub(crate) const NODE_HISTORY_WRAP_BASE: u32 = 370;
 
-struct SciButton {
-    label: &'static str,
-    key: &'static str,
-    tooltip: &'static str,
-}
-
-struct KeypadButton {
-    label: &'static str,
-    key: char,
-    tooltip: &'static str,
-}
-
-const fn sci(label: &'static str, key: &'static str, tooltip: &'static str) -> SciButton {
-    SciButton {
-        label,
-        key,
-        tooltip,
-    }
-}
-
-const fn key_btn(label: &'static str, key: char, tooltip: &'static str) -> KeypadButton {
-    KeypadButton {
-        label,
-        key,
-        tooltip,
-    }
-}
-
-const SCI_ROWS: [[SciButton; 5]; 3] = [
-    [
-        sci("sin", "sin", "Sine"),
-        sci("cos", "cos", "Cosine"),
-        sci("tan", "tan", "Tangent"),
-        sci("π", "pi", "Pi constant"),
-        sci("e", "e", "Euler's constant"),
-    ],
-    [
-        sci("√", "sqrt", "Square root"),
-        sci("x²", "sq", "Square"),
-        sci("xʸ", "pow", "Power"),
-        sci("1/x", "inv", "Reciprocal"),
-        sci("|x|", "abs", "Absolute value"),
-    ],
-    [
-        sci("ln", "ln", "Natural log"),
-        sci("log", "log", "Log base 10"),
-        sci("n!", "fact", "Factorial"),
-        sci("(", "(", "Open parenthesis"),
-        sci(")", ")", "Close parenthesis"),
-    ],
-];
-
-const KEYPAD_ROWS: [[KeypadButton; 4]; 5] = [
-    [
-        key_btn("AC", 'C', "Clear"),
-        key_btn("±", 'S', "Toggle sign"),
-        key_btn("%", '%', "Percent"),
-        key_btn("÷", '/', "Divide"),
-    ],
-    [
-        key_btn("7", '7', "7"),
-        key_btn("8", '8', "8"),
-        key_btn("9", '9', "9"),
-        key_btn("×", '*', "Multiply"),
-    ],
-    [
-        key_btn("4", '4', "4"),
-        key_btn("5", '5', "5"),
-        key_btn("6", '6', "6"),
-        key_btn("−", '-', "Subtract"),
-    ],
-    [
-        key_btn("1", '1', "1"),
-        key_btn("2", '2', "2"),
-        key_btn("3", '3', "3"),
-        key_btn("+", '+', "Add"),
-    ],
-    [
-        key_btn("0", '0', "0"),
-        key_btn(".", '.', "Decimal point"),
-        key_btn("⌫", 'B', "Backspace"),
-        key_btn("=", '=', "Evaluate"),
-    ],
-];
-
-pub(crate) fn sci_key_for_node(node_id: u32) -> Option<&'static str> {
-    let idx = node_id.checked_sub(NODE_SCI_BASE)? as usize;
-    Some(SCI_ROWS.get(idx / 5)?.get(idx % 5)?.key)
-}
-
-pub(crate) fn keypad_key_for_node(node_id: u32) -> Option<char> {
-    let idx = node_id.checked_sub(NODE_KEY_BASE)? as usize;
-    Some(KEYPAD_ROWS.get(idx / 4)?.get(idx % 4)?.key)
+struct LabelSpec<'a> {
+    id: u32,
+    text: &'a str,
+    role: &'a str,
+    font_size: Option<f32>,
+    align: &'a str,
+    truncate: bool,
 }
 
 pub(crate) fn build_tree(app: &CalcApp) -> String {
     let mut out = String::with_capacity(4096);
-    out.push_str(r#"{"panel_id":"calculator","title":"Calculator","root":{"id":"#);
-    out.push_str(&NODE_ROOT.to_string());
-    out.push_str(r#","kind":{"type":"column","spacing":6.0},"children":["#);
+    out.push_str(r#"{"panel_id":"calculator","title":"Calculator""#);
+    if app.display != "0" {
+        let badge = truncate_utf8(&app.display, 24);
+        out.push_str(r#","pill_badge":"#);
+        push_escaped(&mut out, &badge);
+    }
+    out.push_str(&format!(
+        r#","root":{{"id":{NODE_ROOT},"kind":{{"type":"column","spacing":6.0}},"children":["#
+    ));
     push_top_toolbar(&mut out, app);
     out.push(',');
     push_display_card(&mut out, app);
@@ -135,11 +59,14 @@ pub(crate) fn build_tree(app: &CalcApp) -> String {
         out.push(',');
         push_label(
             &mut out,
-            290,
-            msg,
-            if *is_err { "danger" } else { "caption" },
-            None,
-            "center",
+            &LabelSpec {
+                id: 290,
+                text: msg,
+                role: if *is_err { "danger" } else { "caption" },
+                font_size: None,
+                align: "center",
+                truncate: true,
+            },
         );
     }
     out.push(',');
@@ -153,21 +80,6 @@ fn push_top_toolbar(out: &mut String, app: &CalcApp) {
     out.push_str(&format!(
         r#"{{"id":2,"kind":{{"type":"toolbar","spacing":4.0}},"children":[{{"id":{NODE_TABS},"kind":{{"type":"tabs","items":["Standard","Scientific"],"selected_index":{tab_idx}}}}},{{"id":3,"kind":{{"type":"flex_spacer"}}}}"#
     ));
-    if app.mode == CalcMode::Scientific {
-        let lbl = match app.angle {
-            AngleUnit::Deg => "DEG",
-            AngleUnit::Rad => "RAD",
-        };
-        out.push(',');
-        push_btn(
-            out,
-            NODE_BTN_ANGLE,
-            lbl,
-            "ghost",
-            false,
-            Some("Toggle Degrees / Radians"),
-        );
-    }
     out.push(',');
     push_icon_btn(
         out,
@@ -183,32 +95,66 @@ fn push_top_toolbar(out: &mut String, app: &CalcApp) {
 
 fn push_display_card(out: &mut String, app: &CalcApp) {
     out.push_str(
-        r#"{"id":14,"kind":{"type":"card","variant":"well","padding":10.0,"spacing":2.0},"children":["#,
+        r#"{"id":14,"kind":{"type":"card","variant":"well","padding":10.0,"spacing":4.0},"children":["#,
     );
-    out.push_str(r#"{"id":15,"kind":{"type":"toolbar","spacing":4.0},"children":["#);
-    if app.has_memory {
-        let mem_lbl = format!("M {}", format_f64(app.memory));
-        out.push_str(r#"{"id":16,"kind":{"type":"badge","text":"#);
-        push_escaped(out, &mem_lbl);
-        out.push_str(r#","tone":"accent"}},"#);
+    if app.mode == CalcMode::Scientific || app.has_memory {
+        out.push_str(r#"{"id":15,"kind":{"type":"toolbar","spacing":4.0},"children":["#);
+        if app.mode == CalcMode::Scientific {
+            let angle_idx = usize::from(app.angle == AngleUnit::Rad);
+            out.push_str(&format!(
+                r#"{{"id":{NODE_ANGLE_TABS},"kind":{{"type":"tabs","items":["DEG","RAD"],"selected_index":{angle_idx}}}}}"#
+            ));
+            if app.has_memory {
+                out.push(',');
+            }
+        }
+        if app.has_memory {
+            out.push_str(r#"{"id":17,"kind":{"type":"flex_spacer"}},"#);
+            let mem_lbl = format!("M {}", format_f64(app.memory));
+            out.push_str(r#"{"id":16,"kind":{"type":"badge","text":"#);
+            push_escaped(out, &mem_lbl);
+            out.push_str(r#","tone":"accent"}}"#);
+        }
+        out.push_str("]},");
     }
-    out.push_str(r#"{"id":17,"kind":{"type":"flex_spacer"}},"#);
     let expr = if app.expr_line.is_empty() {
         " "
     } else {
         &app.expr_line
     };
-    push_label(out, 18, expr, "muted", None, "right");
-    out.push_str("]},");
+    push_label(
+        out,
+        &LabelSpec {
+            id: 18,
+            text: expr,
+            role: "muted",
+            font_size: None,
+            align: "right",
+            truncate: true,
+        },
+    );
+    out.push(',');
     let len = app.display.chars().count();
-    let font_sz = if len > 14 {
+    let font_sz = if len > 18 {
+        16.0
+    } else if len > 14 {
         18.0
     } else if len > 10 {
         22.0
     } else {
         28.0
     };
-    push_label(out, 19, &app.display, "title", Some(font_sz), "right");
+    push_label(
+        out,
+        &LabelSpec {
+            id: 19,
+            text: &app.display,
+            role: "title",
+            font_size: Some(font_sz),
+            align: "right",
+            truncate: true,
+        },
+    );
     out.push_str("]}");
 }
 
@@ -218,7 +164,7 @@ fn push_expr_input(out: &mut String, app: &CalcApp) {
     ));
     push_escaped(out, &app.expr_draft);
     out.push_str(
-        r#","placeholder":"Expression, e.g. (12 + 8) * 3.5","multiline":false,"submit_on_enter":true}}"#,
+        r#","placeholder":"Expression, e.g. 2^3^2 + log10(1000)","multiline":false,"submit_on_enter":true,"monospace":true}}"#,
     );
 }
 
@@ -295,7 +241,17 @@ fn push_history_section(out: &mut String, app: &CalcApp) {
         r#"{{"id":{NODE_HISTORY_COLLAPSIBLE},"kind":{{"type":"collapsible","title":"History","expanded":{expanded},"badge":"{badge}"}},"children":["#
     ));
     if app.history.is_empty() {
-        push_label(out, 302, "No calculations yet", "muted", None, "left");
+        push_label(
+            out,
+            &LabelSpec {
+                id: 302,
+                text: "No calculations yet",
+                role: "muted",
+                font_size: None,
+                align: "left",
+                truncate: false,
+            },
+        );
     } else {
         out.push_str(
             r#"{"id":303,"kind":{"type":"scroll_area","stick_to_bottom":false,"max_height":112.0},"children":["#,
@@ -304,15 +260,29 @@ fn push_history_section(out: &mut String, app: &CalcApp) {
             if idx > 0 {
                 out.push(',');
             }
-            let lbl = format!("{} = {}", entry.expr, entry.result);
-            push_btn(
+            let full_tip = format!("{} = {}", entry.expr, entry.result);
+            let short_expr = truncate_chars(&entry.expr, 20);
+            let lbl = format!("{short_expr} = {}", entry.result);
+            let wrap_id = NODE_HISTORY_WRAP_BASE + idx as u32;
+            out.push_str(&format!(
+                r#"{{"id":{wrap_id},"kind":{{"type":"row","spacing":4.0,"wrap":false}},"children":["#
+            ));
+            push_btn_flex(
                 out,
                 NODE_HISTORY_ROW_BASE + idx as u32,
                 &lbl,
                 "ghost",
-                false,
-                Some("Click to recall result"),
+                Some(&full_tip),
             );
+            out.push(',');
+            push_icon_btn(
+                out,
+                NODE_HISTORY_EDIT_BASE + idx as u32,
+                "edit",
+                "Load expression into input",
+                None,
+            );
+            out.push_str("]}");
         }
         out.push_str("]},");
         push_btn(
@@ -327,22 +297,26 @@ fn push_history_section(out: &mut String, app: &CalcApp) {
     out.push_str("]}");
 }
 
-fn push_label(
-    out: &mut String,
-    id: u32,
-    text: &str,
-    role: &str,
-    font_size: Option<f32>,
-    align: &str,
-) {
-    let muted = if role == "muted" { "true" } else { "false" };
-    out.push_str(&format!(r#"{{"id":{id},"kind":{{"type":"label","text":"#));
-    push_escaped(out, text);
+fn push_label(out: &mut String, spec: &LabelSpec<'_>) {
+    let muted = if spec.role == "muted" {
+        "true"
+    } else {
+        "false"
+    };
     out.push_str(&format!(
-        r#","muted":{muted},"role":"{role}","align":"{align}""#
+        r#"{{"id":{},"kind":{{"type":"label","text":"#,
+        spec.id
     ));
-    if let Some(sz) = font_size {
+    push_escaped(out, spec.text);
+    out.push_str(&format!(
+        r#","muted":{muted},"role":"{}","align":"{}""#,
+        spec.role, spec.align
+    ));
+    if let Some(sz) = spec.font_size {
         out.push_str(&format!(r#","font_size":{sz:.1}"#));
+    }
+    if spec.truncate {
+        out.push_str(r#","truncate":true"#);
     }
     out.push_str("}}");
 }
@@ -366,6 +340,19 @@ fn push_btn(
     out.push_str(&format!(
         r#","primary":{primary},"variant":"{variant}","disabled":{dis}"#
     ));
+    if let Some(tip) = tooltip {
+        out.push_str(r#","tooltip":"#);
+        push_escaped(out, tip);
+    }
+    out.push_str("}}");
+}
+
+fn push_btn_flex(out: &mut String, id: u32, label: &str, variant: &str, tooltip: Option<&str>) {
+    out.push_str(&format!(
+        r#"{{"id":{id},"flex":1.0,"kind":{{"type":"button","label":"#
+    ));
+    push_escaped(out, label);
+    out.push_str(&format!(r#","primary":false,"variant":"{variant}""#));
     if let Some(tip) = tooltip {
         out.push_str(r#","tooltip":"#);
         push_escaped(out, tip);

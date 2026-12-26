@@ -12,11 +12,11 @@ pub(crate) fn format_f64(v: f64) -> String {
     }
     let abs = v.abs();
     if !(1e-6..1e12).contains(&abs) {
-        let raw = format!("{v:.6e}");
+        let raw = format!("{v:.10e}");
         return trim_scientific(&raw);
     }
     let exp = abs.log10().floor() as i32;
-    let scale_exp = (11 - exp).clamp(0, 11);
+    let scale_exp = (11 - exp).clamp(0, 17);
     let scale = 10_f64.powi(scale_exp);
     let rounded = (v * scale).round() / scale;
     if rounded == 0.0 {
@@ -177,15 +177,34 @@ pub(crate) fn push_escaped(out: &mut String, s: &str) {
 }
 
 fn find_value_slice<'a>(json: &'a str, key: &str) -> Option<&'a str> {
-    let needle = format!("\"{key}\"");
-    let mut search_from = 0usize;
-    while let Some(rel) = json.get(search_from..)?.find(&needle) {
-        let after_key = search_from + rel + needle.len();
-        let rest = json.get(after_key..)?.trim_start();
-        if let Some(after_colon) = rest.strip_prefix(':') {
+    let bytes = json.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i] != b'"' {
+            i += 1;
+            continue;
+        }
+        let str_start = i + 1;
+        i += 1;
+        while i < bytes.len() {
+            if bytes[i] == b'\\' {
+                i = (i + 2).min(bytes.len());
+            } else if bytes[i] == b'"' {
+                break;
+            } else {
+                i += 1;
+            }
+        }
+        let str_end = i;
+        if i < bytes.len() {
+            i += 1;
+        }
+        let rest = json.get(i..)?.trim_start();
+        if let Some(after_colon) = rest.strip_prefix(':')
+            && json.get(str_start..str_end) == Some(key)
+        {
             return Some(after_colon.trim_start());
         }
-        search_from = after_key;
     }
     None
 }
