@@ -37,6 +37,9 @@ pub(crate) fn ingest_panel_event_json(guest: &mut EguiGuest, raw: &str, out: &mu
             if let Some(foc) = json_extract_bool(raw, "focused") {
                 guest.focused = foc;
             }
+            if !guest.textures.is_empty() {
+                guest.reupload_textures = true;
+            }
         }
         "resized" => {
             if let (Some(w), Some(h)) = (

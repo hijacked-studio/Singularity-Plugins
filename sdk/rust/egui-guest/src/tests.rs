@@ -93,6 +93,16 @@ fn egui_guest_emits_valid_shfe_shdl_spsf_and_ime_for_windows_plot_and_text_edit(
         u16::from_le_bytes([shfe_reexpand[12], shfe_reexpand[13]]) >= 1,
         "expected cached textures to re-upload on visibility_changed expanded=true"
     );
+    let shfe_remount = guest.handle_panel_event(
+        "studio",
+        "Egui Studio",
+        br#"{"type":"mount","panel_size":[480,360],"scale_factor":1.0,"is_dark":true,"focused":true}"#,
+        &mut draw,
+    );
+    assert!(
+        u16::from_le_bytes([shfe_remount[12], shfe_remount[13]]) >= 1,
+        "expected cached textures to re-upload on re-mount"
+    );
     assert_eq!(text, "hello!");
 }
 

@@ -27,9 +27,13 @@ pub use json::{
 };
 pub use logging::{LogLevel, log_debug, log_error, log_info, log_warn, now_ms, random_u64};
 pub use protocol::{
-    AudioPlayOpts, BoardOp, ConflictResolutionChoice, ConnectElementsSpec, ConnectorStyleOpts,
-    CreateStyleOpts, ElementEventResultBuilder, FsPickReadSpec, HostRequest, HttpStreamStartSpec,
-    MarkdownNoteCardSpec, MindmapBranchSpec, PanelOutcomeBuilder, PluginElementCreateSpec,
+    AudioPlayOpts, BoardOp, ConflictResolutionChoice, ConnectElementsSpec, ConnectorArrowEnd,
+    ConnectorLineStyle, ConnectorSide, ConnectorStyleOpts, CreateElementKind, CreateStyleOpts,
+    ElementCaps, ElementEventResultBuilder, FallbackSummary, FsPickReadSpec, HostRequest,
+    HttpStreamStartSpec, HudAudioSource, HudShaderRegisterSpec, HudShaderUniformUpdate,
+    MarkdownNoteCardSpec, MeasureTextItem, MindmapBranchSpec, PanelDockSide, PanelOutcomeBuilder,
+    PluginElementCreateSpec, PortDirection, PortSpec, PortValueKind, SHAPE_KINDS, SurfacePatch,
+    TextStylePatch, ToolOutcomeBuilder, ToolPreviewColor, ToolPreviewShape, UiPanelAnchor,
     UrlCardCreateSpec,
 };
 pub use spdl::{

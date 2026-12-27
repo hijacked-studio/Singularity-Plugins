@@ -2,11 +2,16 @@
 
 mod board_ops;
 mod board_ops_ext;
+mod board_styles;
+mod hud_specs;
 mod requests;
 mod requests_ext;
 mod requests_hud;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_specs;
+mod tool;
 
 use crate::json::JsonWriter;
 
@@ -15,9 +20,19 @@ pub use board_ops_ext::{
     ConnectElementsSpec, ConnectorStyleOpts, CreateStyleOpts, MarkdownNoteCardSpec,
     MindmapBranchSpec, PluginElementCreateSpec, UrlCardCreateSpec,
 };
+pub use board_styles::{
+    ConnectorArrowEnd, ConnectorLineStyle, ConnectorSide, CreateElementKind, ElementCaps,
+    FallbackSummary, PortDirection, PortSpec, PortValueKind, SHAPE_KINDS, SurfacePatch,
+    TextStylePatch,
+};
+pub use hud_specs::{
+    HudAudioSource, HudShaderRegisterSpec, HudShaderUniformUpdate, MeasureTextItem, PanelDockSide,
+    UiPanelAnchor,
+};
 pub use requests::HostRequest;
 pub use requests_ext::{ConflictResolutionChoice, FsPickReadSpec, HttpStreamStartSpec};
 pub use requests_hud::AudioPlayOpts;
+pub use tool::{ToolOutcomeBuilder, ToolPreviewColor, ToolPreviewShape};
 
 /// Builder for JSON `PluginElementEventResult` returned from `on_element_event` / `on_port_input`.
 #[derive(Debug, Default)]
