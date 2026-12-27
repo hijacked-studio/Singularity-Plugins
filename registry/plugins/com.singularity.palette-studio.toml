@@ -1,0 +1,26 @@
+id = "com.singularity.palette-studio"
+name = "Palette Studio"
+tagline = "Smart OKLCH color palette generator with harmonies, WCAG contrast, CVD preview, and eyedropper."
+description = "Apple-inspired OKLCH color palette HUD panel with 7 perceptual harmony modes, live Hue/Chroma/Lightness sliders, 7-step tonal shades, WCAG 2.1 contrast auditing, color-vision deficiency preview, screen eyedropper, drag-to-canvas swatches, KV-persisted library, board actions, and CSS token export."
+license = "MIT"
+trust_tier = "official"
+featured = true
+categories = ["productivity", "hud_panels", "utilities"]
+tags = ["color", "palette", "oklch", "wcag", "design", "hud"]
+icon = "registry/icons/com.singularity.palette-studio.svg"
+repository = "https://github.com/hijacked-studio/Singularity-Plugins"
+homepage = "https://hijacked-studio.github.io/Singularity-Plugins/"
+
+[author]
+name = "Singularity"
+github = "hijacked-studio"
+
+[[releases]]
+version = "2.0.0"
+published_at_unix = 1798379517
+changelog = "Initial singularity:plugin@2.0.0 release with Apple-styled OKLCH HUD panel, 7 harmony modes, tonal ramp, WCAG 2.1 contrast checker, CVD simulation, eyedropper, drag-to-canvas swatches, saved library, board actions, and CSS token export."
+source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
+source_commit = "33ea2f9790efa812648240756d785a7fee7c6624"
+source_subdir = "plugins/palette-studio"
+build_kind = "rust_wasm"
+platforms = ["desktop", "web", "android"]

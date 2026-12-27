@@ -14,6 +14,7 @@ Singularity ships zero built-in plugins in production binaries; all official `si
 | Plugin | ID | Version | Surfaces | Source |
 | :--- | :--- | :--- | :--- | :--- |
 | Calculator | `com.singularity.calculator` | `2.0.0` | HUD Panel + Canvas Element | [`plugins/calculator`](plugins/calculator) |
+| Palette Studio | `com.singularity.palette-studio` | `2.0.0` | HUD Panel + Board Actions + Exporter | [`plugins/palette-studio`](plugins/palette-studio) |
 
 ## Automated Deployment Pipeline
 
