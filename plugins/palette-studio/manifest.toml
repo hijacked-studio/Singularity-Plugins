@@ -1,0 +1,74 @@
+id = "com.singularity.palette-studio"
+name = "Palette Studio"
+version = "2.0.0"
+description = "Smart OKLCH color palette generator with harmonies, WCAG contrast, CVD preview, eyedropper, board actions, and CSS token export."
+
+[api_version]
+major = 2
+minor = 0
+patch = 0
+
+[[capabilities]]
+capability = "hud_panel"
+max_panels = 1
+default_shortcut = "Alt+Shift+P"
+
+[[capabilities]]
+capability = "board_read"
+scope = "selection"
+
+[[capabilities]]
+capability = "board_write"
+
+[[capabilities]]
+capability = "storage_kv"
+quota_bytes = 262144
+
+[[capabilities]]
+capability = "clipboard"
+read = false
+write = true
+
+[[hud_panels]]
+panel_id = "main"
+title = "Palette Studio"
+subtitle = "Color Harmonies"
+ui_icon = "palette"
+default_shortcut = "Alt+Shift+P"
+default_size = [368.0, 504.0]
+min_size = [324.0, 456.0]
+max_size = [700.0, 760.0]
+resizable = true
+default_expanded = false
+window_style = "standard"
+corner_radius = 14.0
+subscribe_keyboard = true
+intercept_shortcuts = ["clipboard"]
+default_anchor = "top_right"
+
+[[actions]]
+action_id = "apply-palette"
+label = "Apply Active Palette"
+surfaces = ["element_toolbar", "context_menu", "command_palette"]
+target = "selection"
+ui_icon = "palette"
+
+[[actions]]
+action_id = "extract-palette"
+label = "Extract Palette from Selection"
+surfaces = ["context_menu", "command_palette"]
+target = "selection"
+ui_icon = "eye_drop"
+
+[[actions]]
+action_id = "insert-palette-strip"
+label = "Insert Palette Swatch Strip"
+surfaces = ["command_palette"]
+target = "any"
+ui_icon = "palette"
+
+[[exporters]]
+exporter_id = "css-tokens"
+label = "Palette CSS Tokens (.css)"
+extension = "css"
+mime_type = "text/css"
