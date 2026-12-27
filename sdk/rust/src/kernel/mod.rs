@@ -14,13 +14,14 @@ mod types;
 pub use floating::{
     FloatingAnchor, FloatingBackdrop, FloatingFocus, FloatingLayerBuilder, FloatingPlacement,
 };
+pub(crate) use hit::write_f32_arr;
 pub use hit::{
     HitRegionBuilder, HitRole, HitSemantics, HitSemanticsRole, HitShape, ResizeEdge,
     TextureFilterMode,
 };
 pub use input::{HudDragSpec, ImePurpose, ImeStateSpec, RawTextFieldSpec};
 pub use patch::ScenePatchBuilder;
-pub use scene::{KernelLayerBuilder, SceneBuilder};
+pub use scene::{HudHeaderAction, KernelLayerBuilder, SceneBuilder};
 pub use shdl::{
     SHDL_MAGIC, SHDL_TEXT_FLAG_ITALIC, SHDL_TEXT_FLAG_MONOSPACE, SHDL_TEXT_FLAG_STRIKETHROUGH,
     SHDL_TEXT_FLAG_UNDERLINE, SHDL_VERSION, SHFE_MAGIC, SHFE_VERSION, ShdlWriter, encode_shfe,

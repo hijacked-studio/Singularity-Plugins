@@ -27,6 +27,23 @@ pub enum ThemeToken {
     Connector = 7,
 }
 
+impl ThemeToken {
+    /// Returns the canonical PascalCase serde variant name used in JSON payloads (e.g. `ToolPreviewColor`).
+    #[must_use]
+    pub const fn as_wire_str(self) -> &'static str {
+        match self {
+            Self::CanvasBg => "CanvasBg",
+            Self::ElementBg => "ElementBg",
+            Self::ElementText => "ElementText",
+            Self::UiAccent => "UiAccent",
+            Self::UiBorder => "UiBorder",
+            Self::UiIcon => "UiIcon",
+            Self::ElementHighlight => "ElementHighlight",
+            Self::Connector => "Connector",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColorSpec {
     Rgba([u8; 4]),

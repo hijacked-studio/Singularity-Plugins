@@ -210,6 +210,35 @@ impl KernelLayerBuilder {
     }
 }
 
+/// Compact icon button declared inside a panel's native header bar (`<= 3` per panel).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HudHeaderAction<'a> {
+    pub id: u32,
+    pub icon: &'a str,
+    pub icon_asset: Option<&'a str>,
+    pub tooltip: &'a str,
+    pub active: bool,
+    pub disabled: bool,
+}
+
+impl HudHeaderAction<'_> {
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        let mut w = JsonWriter::new();
+        w.begin_object()
+            .field_u32("id", self.id)
+            .field_str("icon", self.icon);
+        if let Some(asset) = self.icon_asset {
+            w.field_str("icon_asset", asset);
+        }
+        w.field_str("tooltip", self.tooltip)
+            .field_bool("active", self.active)
+            .field_bool("disabled", self.disabled)
+            .end_object();
+        w.finish_string()
+    }
+}
+
 /// Top-level `HudScene` builder serializing cleanly to `singularity:plugin@2.0.0`.
 #[derive(Debug, Clone)]
 pub struct SceneBuilder {
@@ -258,6 +287,10 @@ impl SceneBuilder {
     pub fn header_action_raw(mut self, action_json: impl Into<String>) -> Self {
         self.header_actions_raw.push(action_json.into());
         self
+    }
+    #[must_use]
+    pub fn header_action(self, action: &HudHeaderAction<'_>) -> Self {
+        self.header_action_raw(action.to_json())
     }
     #[must_use]
     pub fn floating_layer(mut self, layer: FloatingLayerBuilder) -> Self {

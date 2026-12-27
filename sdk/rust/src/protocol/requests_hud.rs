@@ -4,6 +4,9 @@ use crate::json::JsonWriter;
 use crate::kernel::{HudDragSpec, ImeStateSpec, ResizeEdge, TextureFilterMode};
 
 use super::HostRequest;
+use super::hud_specs::{
+    HudAudioSource, HudShaderRegisterSpec, HudShaderUniformUpdate, MeasureTextItem, UiPanelAnchor,
+};
 
 /// Optional audio voice playback options for [`HostRequest::play_audio_raw`].
 #[derive(Debug, Clone, Copy)]
@@ -51,6 +54,11 @@ impl HostRequest {
     }
 
     #[must_use]
+    pub fn position_panel(panel_id: Option<&str>, anchor: &UiPanelAnchor<'_>) -> String {
+        Self::position_panel_raw(panel_id, &anchor.to_json())
+    }
+
+    #[must_use]
     pub fn start_window_drag(panel_id: Option<&str>) -> String {
         let mut w = JsonWriter::new();
         w.begin_object().field_str("op", "start_window_drag");
@@ -77,6 +85,17 @@ impl HostRequest {
             .field_raw("items", items_json)
             .end_object();
         w.finish_string()
+    }
+
+    #[must_use]
+    pub fn measure_text_batch(req_id: u64, items: &[MeasureTextItem<'_>]) -> String {
+        let mut iw = JsonWriter::new();
+        iw.begin_array();
+        for item in items {
+            item.write_json(&mut iw);
+        }
+        iw.end_array();
+        Self::measure_text_batch_raw(req_id, &iw.finish_string())
     }
 
     #[must_use]
@@ -120,6 +139,11 @@ impl HostRequest {
             .field_bool("looped", opts.looped)
             .end_object();
         w.finish_string()
+    }
+
+    #[must_use]
+    pub fn play_audio(voice_id: u32, source: &HudAudioSource<'_>, opts: AudioPlayOpts) -> String {
+        Self::play_audio_raw(voice_id, &source.to_json(), opts)
     }
 
     #[must_use]
@@ -182,6 +206,11 @@ impl HostRequest {
     }
 
     #[must_use]
+    pub fn register_hud_shader(panel_id: Option<&str>, spec: &HudShaderRegisterSpec<'_>) -> String {
+        Self::register_hud_shader_raw(panel_id, &spec.to_json())
+    }
+
+    #[must_use]
     pub fn unregister_hud_shader(panel_id: Option<&str>, shader_id: u32) -> String {
         let mut w = JsonWriter::new();
         w.begin_object().field_str("op", "unregister_hud_shader");
@@ -197,6 +226,14 @@ impl HostRequest {
         opt_panel(&mut w, panel_id);
         w.field_raw("update", update_json).end_object();
         w.finish_string()
+    }
+
+    #[must_use]
+    pub fn set_shader_uniforms(
+        panel_id: Option<&str>,
+        update: &HudShaderUniformUpdate<'_>,
+    ) -> String {
+        Self::set_shader_uniforms_raw(panel_id, &update.to_json())
     }
 
     #[must_use]

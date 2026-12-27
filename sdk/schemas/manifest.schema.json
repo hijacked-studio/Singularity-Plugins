@@ -14,6 +14,7 @@
     "api_version": {
       "type": "object",
       "required": ["major", "minor", "patch"],
+      "additionalProperties": false,
       "properties": {
         "major": { "type": "integer", "const": 2 },
         "minor": { "type": "integer", "minimum": 0 },
@@ -24,42 +25,137 @@
       "type": "array",
       "items": { "$ref": "#/$defs/Capability" }
     },
-    "elements": { "type": "array", "items": { "type": "object" } },
+    "elements": { "type": "array", "items": { "$ref": "#/$defs/ElementDecl" } },
     "hud_panels": { "type": "array", "items": { "$ref": "#/$defs/HudPanelDecl" } },
-    "canvas_tools": { "type": "array", "items": { "type": "object" } },
-    "importers": { "type": "array", "items": { "type": "object" } },
-    "exporters": { "type": "array", "items": { "type": "object" } },
-    "url_unfurlers": { "type": "array", "items": { "type": "object" } },
-    "mcp_tools": { "type": "array", "items": { "type": "object" } },
-    "actions": { "type": "array", "items": { "type": "object" } },
-    "world_subscriptions": { "type": "object" }
+    "canvas_tools": { "type": "array", "items": { "$ref": "#/$defs/CanvasToolDecl" } },
+    "importers": { "type": "array", "items": { "$ref": "#/$defs/ImporterDecl" } },
+    "exporters": { "type": "array", "items": { "$ref": "#/$defs/ExporterDecl" } },
+    "url_unfurlers": { "type": "array", "items": { "$ref": "#/$defs/UrlUnfurlerDecl" } },
+    "mcp_tools": { "type": "array", "items": { "$ref": "#/$defs/McpToolDecl" } },
+    "actions": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/ActionDecl" } },
+    "world_subscriptions": { "$ref": "#/$defs/WorldSubscriptionsDecl" }
   },
   "$defs": {
+    "PluginUiIcon": {
+      "enum": [
+        "sparkles", "chat", "notes", "calculator", "plus", "folder", "folder_open",
+        "file_text", "search", "refresh", "sync", "cloud_off", "settings", "key",
+        "send", "stop", "copy", "trash", "edit", "pin", "mind_map", "calendar",
+        "sidebar", "chevron_right", "chevron_down", "alert", "check", "link", "close",
+        "chart", "tool", "reset", "reverse", "sort", "filter", "eye", "eye_off",
+        "unlock", "save", "upload", "download", "external_link", "palette", "eye_drop",
+        "image", "video", "audio", "volume", "shapes", "frame", "checklist", "table",
+        "kanban", "grid", "layers", "group", "text", "cut", "paste", "arrow_left",
+        "arrow_up", "model3d", "user", "home", "plugins", "vault"
+      ]
+    },
+    "UiPanelAnchor": {
+      "oneOf": [
+        { "enum": ["top_left", "top_center", "top_right", "bottom_left", "bottom_center", "bottom_right", "center"] },
+        {
+          "type": "object",
+          "required": ["offset"],
+          "additionalProperties": false,
+          "properties": {
+            "offset": {
+              "type": "object",
+              "required": ["x", "y"],
+              "additionalProperties": false,
+              "properties": {
+                "x": { "type": "number", "minimum": -7680, "maximum": 7680 },
+                "y": { "type": "number", "minimum": -4320, "maximum": 4320 }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["beside_panel"],
+          "additionalProperties": false,
+          "properties": {
+            "beside_panel": {
+              "type": "object",
+              "required": ["target_panel_id", "side"],
+              "additionalProperties": false,
+              "properties": {
+                "target_panel_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+                "side": { "enum": ["left", "right", "top", "bottom"] },
+                "gap": { "type": "number", "minimum": 0, "maximum": 256 }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SecretSlotBinding": {
+      "type": "object",
+      "required": ["slot_id", "domain", "header_name", "header_prefix"],
+      "additionalProperties": false,
+      "properties": {
+        "slot_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "domain": { "type": "string", "minLength": 1, "maxLength": 253 },
+        "header_name": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "header_prefix": { "type": "string", "maxLength": 64 }
+      }
+    },
     "Capability": {
       "oneOf": [
-        { "type": "object", "required": ["capability", "scope"], "properties": { "capability": { "const": "board_read" }, "scope": { "enum": ["selection", "current_board", "workspace"] } } },
-        { "type": "object", "required": ["capability"], "properties": { "capability": { "const": "board_write" } } },
-        { "type": "object", "required": ["capability", "max_panels"], "properties": { "capability": { "const": "hud_panel" }, "max_panels": { "type": "integer", "minimum": 1, "maximum": 16 }, "default_shortcut": { "type": "string", "maxLength": 64 } } },
-        { "type": "object", "required": ["capability", "tool_ids"], "properties": { "capability": { "const": "canvas_tool" }, "tool_ids": { "type": "array", "items": { "type": "string" } } } },
-        { "type": "object", "required": ["capability", "allowed_domains"], "properties": { "capability": { "const": "net_http" }, "allowed_domains": { "type": "array", "maxItems": 16, "items": { "type": "string" } } } },
-        { "type": "object", "required": ["capability", "loopback_ports"], "properties": { "capability": { "const": "net_local" }, "loopback_ports": { "type": "array", "maxItems": 16, "items": { "type": "integer", "minimum": 1, "maximum": 65535 } } } },
-        { "type": "object", "required": ["capability", "bindings"], "properties": { "capability": { "const": "secrets_inject" }, "bindings": { "type": "array", "maxItems": 32, "items": { "type": "object" } } } },
-        { "type": "object", "required": ["capability", "quota_bytes"], "properties": { "capability": { "const": "storage_kv" }, "quota_bytes": { "type": "integer", "minimum": 0, "maximum": 134217728 } } },
-        { "type": "object", "required": ["capability", "quota_bytes"], "properties": { "capability": { "const": "cloud_files" }, "quota_bytes": { "type": "integer", "minimum": 0, "maximum": 536870912 }, "allowed_extensions": { "type": "array", "maxItems": 16, "items": { "type": "string" } } } },
-        { "type": "object", "required": ["capability", "max_width", "max_height"], "properties": { "capability": { "const": "render_pixel_surface" }, "max_width": { "type": "integer", "minimum": 1, "maximum": 2048 }, "max_height": { "type": "integer", "minimum": 1, "maximum": 2048 } } },
-        { "type": "object", "required": ["capability", "max_fps"], "properties": { "capability": { "const": "render_wgsl_shader" }, "max_fps": { "type": "integer", "minimum": 1, "maximum": 60 } } },
-        { "type": "object", "required": ["capability", "tool_ids"], "properties": { "capability": { "const": "mcp_tools" }, "tool_ids": { "type": "array", "items": { "type": "string" } } } },
-        { "type": "object", "required": ["capability", "read", "write"], "properties": { "capability": { "const": "clipboard" }, "read": { "type": "boolean" }, "write": { "type": "boolean" } } },
-        { "type": "object", "required": ["capability", "allowed_extensions"], "properties": { "capability": { "const": "fs_user_picker" }, "allowed_extensions": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "type": "string" } } } },
-        { "type": "object", "required": ["capability", "quota_bytes"], "properties": { "capability": { "const": "blob_storage" }, "quota_bytes": { "type": "integer", "minimum": 1, "maximum": 67108864 } } },
-        { "type": "object", "required": ["capability"], "properties": { "capability": { "const": "audio_output" } } }
+        { "type": "object", "required": ["capability", "scope"], "additionalProperties": false, "properties": { "capability": { "const": "board_read" }, "scope": { "enum": ["selection", "current_board", "workspace"] } } },
+        { "type": "object", "required": ["capability"], "additionalProperties": false, "properties": { "capability": { "const": "board_write" } } },
+        { "type": "object", "required": ["capability", "max_panels"], "additionalProperties": false, "properties": { "capability": { "const": "hud_panel" }, "max_panels": { "type": "integer", "minimum": 1, "maximum": 16 }, "default_shortcut": { "type": "string", "maxLength": 64 } } },
+        { "type": "object", "required": ["capability", "tool_ids"], "additionalProperties": false, "properties": { "capability": { "const": "canvas_tool" }, "tool_ids": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 64 } } } },
+        { "type": "object", "required": ["capability", "allowed_domains"], "additionalProperties": false, "properties": { "capability": { "const": "net_http" }, "allowed_domains": { "type": "array", "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 253 } } } },
+        { "type": "object", "required": ["capability", "loopback_ports"], "additionalProperties": false, "properties": { "capability": { "const": "net_local" }, "loopback_ports": { "type": "array", "maxItems": 16, "items": { "type": "integer", "minimum": 1, "maximum": 65535 } } } },
+        { "type": "object", "required": ["capability", "bindings"], "additionalProperties": false, "properties": { "capability": { "const": "secrets_inject" }, "bindings": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/SecretSlotBinding" } } } },
+        { "type": "object", "required": ["capability", "quota_bytes"], "additionalProperties": false, "properties": { "capability": { "const": "storage_kv" }, "quota_bytes": { "type": "integer", "minimum": 0, "maximum": 134217728 } } },
+        { "type": "object", "required": ["capability", "quota_bytes"], "additionalProperties": false, "properties": { "capability": { "const": "cloud_files" }, "quota_bytes": { "type": "integer", "minimum": 0, "maximum": 536870912 }, "allowed_extensions": { "type": "array", "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 16 } } } },
+        { "type": "object", "required": ["capability", "max_width", "max_height"], "additionalProperties": false, "properties": { "capability": { "const": "render_pixel_surface" }, "max_width": { "type": "integer", "minimum": 1, "maximum": 2048 }, "max_height": { "type": "integer", "minimum": 1, "maximum": 2048 } } },
+        { "type": "object", "required": ["capability", "max_fps"], "additionalProperties": false, "properties": { "capability": { "const": "render_wgsl_shader" }, "max_fps": { "type": "integer", "minimum": 1, "maximum": 60 } } },
+        { "type": "object", "required": ["capability", "tool_ids"], "additionalProperties": false, "properties": { "capability": { "const": "mcp_tools" }, "tool_ids": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 64 } } } },
+        { "type": "object", "required": ["capability", "read", "write"], "additionalProperties": false, "properties": { "capability": { "const": "clipboard" }, "read": { "type": "boolean" }, "write": { "type": "boolean" } } },
+        { "type": "object", "required": ["capability", "allowed_extensions"], "additionalProperties": false, "properties": { "capability": { "const": "fs_user_picker" }, "allowed_extensions": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 16 } } } },
+        { "type": "object", "required": ["capability", "quota_bytes"], "additionalProperties": false, "properties": { "capability": { "const": "blob_storage" }, "quota_bytes": { "type": "integer", "minimum": 1, "maximum": 67108864 } } },
+        { "type": "object", "required": ["capability"], "additionalProperties": false, "properties": { "capability": { "const": "audio_output" } } }
       ]
+    },
+    "PortSpec": {
+      "type": "object",
+      "required": ["name", "direction", "value_kind"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "direction": { "enum": ["input", "output", "bidirectional"] },
+        "value_kind": { "enum": ["any", "number", "text", "bool", "json", "color"] },
+        "label": { "type": "string" }
+      }
+    },
+    "ElementDecl": {
+      "type": "object",
+      "required": ["element_type", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "element_type": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "label": { "type": "string", "minLength": 1 },
+        "icon_asset": { "type": "string" },
+        "default_size": { "type": "array", "prefixItems": [{ "type": "number", "minimum": 64, "maximum": 2048 }, { "type": "number", "minimum": 64, "maximum": 2048 }], "minItems": 2, "maxItems": 2 },
+        "min_size": { "type": "array", "prefixItems": [{ "type": "number", "minimum": 0, "maximum": 16384 }, { "type": "number", "minimum": 0, "maximum": 16384 }], "minItems": 2, "maxItems": 2 },
+        "rotatable": { "type": "boolean" },
+        "aspect_locked_by_default": { "type": "boolean" },
+        "connectable": { "type": "boolean" },
+        "schema_version": { "type": "integer", "minimum": 1 },
+        "ui_icon": { "$ref": "#/$defs/PluginUiIcon" },
+        "default_subtitle": { "type": "string", "maxLength": 4096 },
+        "default_searchable_text": { "type": "string", "maxLength": 4096 },
+        "default_state": {},
+        "ports": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/PortSpec" } }
+      }
     },
     "HudPanelDecl": {
       "type": "object",
       "required": ["panel_id", "title"],
+      "additionalProperties": false,
       "properties": {
-        "panel_id": { "type": "string" },
+        "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 },
         "title": { "type": "string", "minLength": 1 },
         "subtitle": { "type": "string", "maxLength": 128 },
         "icon_asset": { "type": "string" },
@@ -73,13 +169,100 @@
         "transparent": { "type": "boolean" },
         "pass_through_unhit": { "type": "boolean" },
         "corner_radius": { "type": "number", "minimum": 0, "maximum": 64 },
-        "ui_icon": { "type": "string" },
+        "ui_icon": { "$ref": "#/$defs/PluginUiIcon" },
         "subscribe_keyboard": { "type": "boolean" },
         "accept_os_files": { "type": "boolean" },
         "fonts": { "type": "array", "maxItems": 4, "items": { "type": "string" } },
         "intercept_shortcuts": { "type": "array", "maxItems": 8, "items": { "enum": ["undo", "find", "save", "clipboard"] } },
-        "accept_extensions": { "type": "array", "maxItems": 16, "items": { "type": "string" } },
-        "default_anchor": { "type": ["string", "object"] }
+        "accept_extensions": { "type": "array", "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 16 } },
+        "default_anchor": { "$ref": "#/$defs/UiPanelAnchor" }
+      }
+    },
+    "CanvasToolDecl": {
+      "type": "object",
+      "required": ["tool_id", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "tool_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "label": { "type": "string", "minLength": 1 },
+        "icon_asset": { "type": "string" },
+        "ui_icon": { "$ref": "#/$defs/PluginUiIcon" },
+        "cursor": { "enum": ["Default", "Pointer", "Text", "Grab", "Crosshair", "NotAllowed", "Grabbing", "Move", "ResizeHorizontal", "ResizeVertical", "ResizeNwSe", "ResizeNeSw", "ZoomIn", "ZoomOut", "None", "default", "pointer", "text", "grab", "crosshair", "not_allowed", "grabbing", "move", "resize_horizontal", "resize_vertical", "resize_nw_se", "resize_ne_sw", "zoom_in", "zoom_out", "none"] },
+        "shortcut_hint": { "type": "string" }
+      }
+    },
+    "ImporterDecl": {
+      "type": "object",
+      "required": ["importer_id", "label", "extensions"],
+      "additionalProperties": false,
+      "properties": {
+        "importer_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "label": { "type": "string", "minLength": 1 },
+        "extensions": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 16 } },
+        "mime_types": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "ExporterDecl": {
+      "type": "object",
+      "required": ["exporter_id", "label", "extension", "mime_type"],
+      "additionalProperties": false,
+      "properties": {
+        "exporter_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "label": { "type": "string", "minLength": 1 },
+        "extension": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "mime_type": { "type": "string", "minLength": 1 }
+      }
+    },
+    "UrlUnfurlerDecl": {
+      "type": "object",
+      "required": ["unfurler_id", "label", "domains"],
+      "additionalProperties": false,
+      "properties": {
+        "unfurler_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "label": { "type": "string", "minLength": 1 },
+        "domains": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 253 } }
+      }
+    },
+    "McpToolDecl": {
+      "type": "object",
+      "required": ["tool_id", "description", "input_schema"],
+      "additionalProperties": false,
+      "properties": {
+        "tool_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "description": { "type": "string", "minLength": 1 },
+        "input_schema": { "type": "object" },
+        "read_only": { "type": "boolean" },
+        "destructive": { "type": "boolean" }
+      }
+    },
+    "ActionDecl": {
+      "type": "object",
+      "required": ["action_id", "label", "surfaces"],
+      "additionalProperties": false,
+      "properties": {
+        "action_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "surfaces": { "type": "array", "minItems": 1, "items": { "enum": ["element_toolbar", "context_menu", "radial_menu", "command_palette"] } },
+        "target": { "enum": ["any", "selection", "own_elements"] },
+        "element_types": { "type": "array", "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 64 } },
+        "icon_asset": { "type": "string" },
+        "ui_icon": { "$ref": "#/$defs/PluginUiIcon" },
+        "shortcut_hint": { "type": "string" },
+        "destructive": { "type": "boolean" }
+      }
+    },
+    "WorldSubscriptionsDecl": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "element_kinds": { "type": "array", "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 64 } },
+        "selection": { "type": "boolean" },
+        "connectors": { "type": "boolean" },
+        "board_switched": { "type": "boolean" },
+        "theme_changed": { "type": "boolean" },
+        "viewport_changed": { "type": "boolean" },
+        "layers_changed": { "type": "boolean" },
+        "plugin_messages": { "type": "boolean" }
       }
     }
   }

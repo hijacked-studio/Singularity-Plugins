@@ -148,11 +148,11 @@ fn extended_host_request_builders_emit_expected_wire_tags() {
         &super::ConnectorStyleOpts {
             color: Some("#7f56d9"),
             line_style: Some("dashed"),
-            arrow_end: Some("triangle"),
+            arrow_end: Some("diamond"),
         },
     );
     assert!(styled_conn.contains(r#""line_style":"dashed""#));
-    assert!(styled_conn.contains(r#""arrow_end":"triangle""#));
+    assert!(styled_conn.contains(r#""arrow_end":"diamond""#));
 }
 
 #[test]

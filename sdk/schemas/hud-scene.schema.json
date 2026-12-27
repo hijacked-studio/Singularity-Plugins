@@ -3,104 +3,647 @@
   "$id": "https://singularity.app/schemas/hud-scene-2.0.0.schema.json",
   "title": "Singularity PluginPanelOutcome & HudScene (2.0.0)",
   "type": "object",
+  "additionalProperties": false,
   "properties": {
     "hud_scene": { "$ref": "#/$defs/HudScene" },
     "scene_patch": { "$ref": "#/$defs/HudScenePatch" },
     "host_requests": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/HostRequest" } }
   },
   "$defs": {
+    "Vec2": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+    "Vec4": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+    "Rgba8": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 255 }, "minItems": 4, "maxItems": 4 },
+    "Affine2D": { "type": "array", "items": { "type": "number" }, "minItems": 6, "maxItems": 6 },
+    "U64OrString": { "type": ["integer", "string"] },
+    "BadgeTone": { "enum": ["neutral", "accent", "success", "warning", "danger"] },
+    "BannerTone": { "enum": ["info", "success", "warning", "danger"] },
+    "ResizeEdge": { "enum": ["n", "s", "e", "w", "nw", "ne", "sw", "se"] },
+    "CursorKind": {
+      "enum": [
+        "Default", "Pointer", "Text", "Grab", "Crosshair", "NotAllowed", "Grabbing", "Move",
+        "ResizeHorizontal", "ResizeVertical", "ResizeNwSe", "ResizeNeSw", "ZoomIn", "ZoomOut", "None",
+        "default", "pointer", "text", "grab", "crosshair", "not_allowed", "grabbing", "move",
+        "resize_horizontal", "resize_vertical", "resize_nw_se", "resize_ne_sw", "zoom_in", "zoom_out", "none"
+      ]
+    },
+    "PluginUiIcon": {
+      "enum": [
+        "sparkles", "chat", "notes", "calculator", "plus", "folder", "folder_open",
+        "file_text", "search", "refresh", "sync", "cloud_off", "settings", "key",
+        "send", "stop", "copy", "trash", "edit", "pin", "mind_map", "calendar",
+        "sidebar", "chevron_right", "chevron_down", "alert", "check", "link", "close",
+        "chart", "tool", "reset", "reverse", "sort", "filter", "eye", "eye_off",
+        "unlock", "save", "upload", "download", "external_link", "palette", "eye_drop",
+        "image", "video", "audio", "volume", "shapes", "frame", "checklist", "table",
+        "kanban", "grid", "layers", "group", "text", "cut", "paste", "arrow_left",
+        "arrow_up", "model3d", "user", "home", "plugins", "vault"
+      ]
+    },
+    "UiPanelAnchor": {
+      "oneOf": [
+        { "enum": ["top_left", "top_center", "top_right", "bottom_left", "bottom_center", "bottom_right", "center"] },
+        {
+          "type": "object",
+          "required": ["offset"],
+          "additionalProperties": false,
+          "properties": {
+            "offset": {
+              "type": "object",
+              "required": ["x", "y"],
+              "additionalProperties": false,
+              "properties": {
+                "x": { "type": "number", "minimum": -7680, "maximum": 7680 },
+                "y": { "type": "number", "minimum": -4320, "maximum": 4320 }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["beside_panel"],
+          "additionalProperties": false,
+          "properties": {
+            "beside_panel": {
+              "type": "object",
+              "required": ["target_panel_id", "side"],
+              "additionalProperties": false,
+              "properties": {
+                "target_panel_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+                "side": { "enum": ["left", "right", "top", "bottom"] },
+                "gap": { "type": "number", "minimum": 0, "maximum": 256 }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "KernelTextureRef": {
+      "oneOf": [
+        { "type": "object", "required": ["kind"], "additionalProperties": false, "properties": { "kind": { "const": "white" } } },
+        { "type": "object", "required": ["kind", "surface_id"], "additionalProperties": false, "properties": { "kind": { "const": "dynamic_surface" }, "surface_id": { "type": "integer", "minimum": 0 } } },
+        { "type": "object", "required": ["kind", "shader_id"], "additionalProperties": false, "properties": { "kind": { "const": "shader_output" }, "shader_id": { "type": "integer", "minimum": 0 } } },
+        { "type": "object", "required": ["kind", "path"], "additionalProperties": false, "properties": { "kind": { "const": "package_asset" }, "path": { "type": "string", "minLength": 1, "maxLength": 128 } } },
+        { "type": "object", "required": ["kind", "blob_ref"], "additionalProperties": false, "properties": { "kind": { "const": "blob" }, "blob_ref": { "type": "string", "minLength": 1, "maxLength": 512 } } }
+      ]
+    },
+    "HudShaderRegisterSpec": {
+      "type": "object",
+      "required": ["shader_id", "wgsl_source", "width", "height"],
+      "additionalProperties": false,
+      "properties": {
+        "shader_id": { "type": "integer", "minimum": 1 },
+        "wgsl_source": { "type": "string", "minLength": 1, "maxLength": 32768 },
+        "width": { "type": "integer", "minimum": 1, "maximum": 2048 },
+        "height": { "type": "integer", "minimum": 1, "maximum": 2048 },
+        "target_fps": { "type": "integer", "minimum": 0, "maximum": 60 },
+        "params0": { "$ref": "#/$defs/Vec4" },
+        "params1": { "$ref": "#/$defs/Vec4" },
+        "extra_params": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/Vec4" } },
+        "input_a": { "$ref": "#/$defs/KernelTextureRef" },
+        "input_b": { "$ref": "#/$defs/KernelTextureRef" },
+        "filter": { "enum": ["linear", "nearest"] }
+      }
+    },
+    "HudShaderUniformUpdate": {
+      "type": "object",
+      "required": ["shader_id"],
+      "additionalProperties": false,
+      "properties": {
+        "shader_id": { "type": "integer", "minimum": 1 },
+        "params0": { "$ref": "#/$defs/Vec4" },
+        "params1": { "$ref": "#/$defs/Vec4" },
+        "extra_params": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/Vec4" } },
+        "input_a": { "$ref": "#/$defs/KernelTextureRef" },
+        "input_b": { "$ref": "#/$defs/KernelTextureRef" }
+      }
+    },
+    "HudAudioSource": {
+      "oneOf": [
+        { "type": "object", "required": ["kind", "path"], "additionalProperties": false, "properties": { "kind": { "const": "asset" }, "path": { "type": "string", "minLength": 1, "maxLength": 128 } } },
+        { "type": "object", "required": ["kind", "blob_ref"], "additionalProperties": false, "properties": { "kind": { "const": "blob" }, "blob_ref": { "type": "string", "minLength": 1, "maxLength": 512 } } },
+        { "type": "object", "required": ["kind", "sample_rate", "channels", "samples_base64"], "additionalProperties": false, "properties": { "kind": { "const": "pcm_f32" }, "sample_rate": { "type": "integer", "minimum": 8000, "maximum": 96000 }, "channels": { "type": "integer", "minimum": 1, "maximum": 2 }, "samples_base64": { "type": "string", "minLength": 1 } } },
+        { "type": "object", "required": ["kind", "sample_rate", "channels", "samples_base64"], "additionalProperties": false, "properties": { "kind": { "const": "pcm_i16" }, "sample_rate": { "type": "integer", "minimum": 8000, "maximum": 96000 }, "channels": { "type": "integer", "minimum": 1, "maximum": 2 }, "samples_base64": { "type": "string", "minLength": 1 } } }
+      ]
+    },
+    "MeasureTextItem": {
+      "type": "object",
+      "required": ["text", "font_size"],
+      "additionalProperties": false,
+      "properties": {
+        "text": { "type": "string", "maxLength": 262144 },
+        "font_size": { "type": "number", "minimum": 6, "maximum": 192 },
+        "monospace": { "type": "boolean" },
+        "font_asset": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "max_width": { "type": "number", "exclusiveMinimum": 0, "maximum": 15360 },
+        "query_x": { "type": "number", "minimum": 0 }
+      }
+    },
+    "HudWindowStyle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "chrome": { "enum": ["standard", "compact", "frameless"] },
+        "transparent": { "type": "boolean" },
+        "pass_through_unhit": { "type": "boolean" },
+        "corner_radius": { "type": "number", "minimum": 0, "maximum": 64 },
+        "show_border": { "type": "boolean" },
+        "show_shadow": { "type": "boolean" }
+      }
+    },
+    "HudHeaderAction": {
+      "type": "object",
+      "required": ["id", "icon"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "integer", "minimum": 0 },
+        "icon": { "$ref": "#/$defs/PluginUiIcon" },
+        "icon_asset": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "tooltip": { "type": "string", "maxLength": 256 },
+        "active": { "type": "boolean" },
+        "disabled": { "type": "boolean" }
+      }
+    },
+    "HudSceneInputConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wants_keyboard": { "type": "boolean" },
+        "intercept_shortcuts": { "type": "array", "maxItems": 8, "items": { "enum": ["undo", "find", "save", "clipboard"] } },
+        "accept_os_files": { "type": "boolean" },
+        "accept_extensions": { "type": "array", "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 16 } }
+      }
+    },
     "HudScene": {
       "type": "object",
       "required": ["panel_id", "title", "root"],
+      "additionalProperties": false,
       "properties": {
         "panel_id": { "type": "string" },
         "title": { "type": "string", "minLength": 1, "maxLength": 64 },
         "pill_badge": { "type": "string", "maxLength": 24 },
-        "pill_badge_tone": { "enum": ["neutral", "accent", "success", "warning", "danger"] },
-        "window_style": { "type": "object" },
-        "header_actions": { "type": "array", "maxItems": 3, "items": { "type": "object" } },
+        "pill_badge_tone": { "$ref": "#/$defs/BadgeTone" },
+        "window_style": { "$ref": "#/$defs/HudWindowStyle" },
+        "header_actions": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/HudHeaderAction" } },
         "floating_layers": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/FloatingLayer" } },
-        "input": { "type": "object" },
+        "input": { "$ref": "#/$defs/HudSceneInputConfig" },
         "root": { "$ref": "#/$defs/KernelLayer" }
       }
+    },
+    "FloatingAnchor": {
+      "oneOf": [
+        { "type": "object", "required": ["kind", "rect"], "additionalProperties": false, "properties": { "kind": { "const": "panel_rect" }, "rect": { "$ref": "#/$defs/Vec4" } } },
+        { "type": "object", "required": ["kind"], "additionalProperties": false, "properties": { "kind": { "const": "cursor" } } },
+        { "type": "object", "required": ["kind"], "additionalProperties": false, "properties": { "kind": { "const": "panel_modal" } } },
+        { "type": "object", "required": ["kind"], "additionalProperties": false, "properties": { "kind": { "const": "viewport_center" } } }
+      ]
+    },
+    "FloatingBackdrop": {
+      "oneOf": [
+        { "type": "object", "required": ["kind"], "additionalProperties": false, "properties": { "kind": { "const": "none" } } },
+        { "type": "object", "required": ["kind"], "additionalProperties": false, "properties": { "kind": { "const": "click_outside_dismiss" } } },
+        { "type": "object", "required": ["kind", "color"], "additionalProperties": false, "properties": { "kind": { "const": "scrim" }, "color": { "$ref": "#/$defs/Rgba8" }, "dismiss": { "type": "boolean" } } }
+      ]
     },
     "FloatingLayer": {
       "type": "object",
       "required": ["layer_id", "anchor", "width", "height", "root"],
+      "additionalProperties": false,
       "properties": {
         "layer_id": { "type": "integer", "minimum": 1 },
-        "anchor": { "type": "object" },
+        "anchor": { "$ref": "#/$defs/FloatingAnchor" },
         "placement": { "enum": ["bottom_start", "bottom", "top", "left", "right", "center_overlap"] },
-        "offset": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "offset": { "$ref": "#/$defs/Vec2" },
         "width": { "type": "number", "minimum": 16, "maximum": 3840 },
         "height": { "type": "number", "minimum": 16, "maximum": 2160 },
         "auto_flip": { "type": "boolean" },
         "transparent": { "type": "boolean" },
-        "backdrop": { "type": "object" },
+        "backdrop": { "$ref": "#/$defs/FloatingBackdrop" },
         "focus_policy": { "enum": ["passive", "preserve_owner_focus", "trap_focus"] },
         "root": { "$ref": "#/$defs/KernelLayer" }
       }
     },
-    "KernelLayer": {
+    "UiSize": {
+      "oneOf": [
+        { "type": "object", "required": ["kind"], "additionalProperties": false, "properties": { "kind": { "const": "auto" } } },
+        { "type": "object", "required": ["kind", "value"], "additionalProperties": false, "properties": { "kind": { "const": "px" }, "value": { "type": "number", "minimum": 0 } } },
+        { "type": "object", "required": ["kind", "value"], "additionalProperties": false, "properties": { "kind": { "const": "percent" }, "value": { "type": "number", "minimum": 0 } } },
+        { "type": "object", "required": ["kind"], "additionalProperties": false, "properties": { "kind": { "const": "fill" } } }
+      ]
+    },
+    "ClipShape": {
+      "oneOf": [
+        { "type": "object", "required": ["kind"], "additionalProperties": false, "properties": { "kind": { "const": "none" } } },
+        { "type": "object", "required": ["kind"], "additionalProperties": false, "properties": { "kind": { "const": "rect" } } },
+        { "type": "object", "required": ["kind", "radius"], "additionalProperties": false, "properties": { "kind": { "const": "rounded_rect" }, "radius": { "type": "number", "minimum": 0 } } }
+      ]
+    },
+    "StackPos": {
       "type": "object",
-      "required": ["id", "kind"],
+      "additionalProperties": false,
       "properties": {
-        "id": { "type": "integer", "minimum": 0 },
-        "kind": {
-          "oneOf": [
-            { "type": "object", "required": ["type"], "properties": { "type": { "const": "flex_box" }, "direction": { "enum": ["row", "column", "wrap", "grid"] } } },
-            { "type": "object", "required": ["type"], "properties": { "type": { "const": "stack_box" } } },
-            { "type": "object", "required": ["type"], "properties": { "type": { "const": "scroll_viewport" }, "vertical": { "type": "boolean" }, "horizontal": { "type": "boolean" }, "scroll_sync_group_x": { "type": "integer" }, "scroll_sync_group_y": { "type": "integer" } } },
-            { "type": "object", "required": ["type"], "properties": { "type": { "const": "camera_viewport" }, "zoom": { "type": "number", "exclusiveMinimum": 0 } } },
-            { "type": "object", "required": ["type", "surface_id", "payload"], "properties": { "type": { "const": "draw_surface" }, "surface_id": { "type": "integer" }, "payload": { "type": "object" }, "hit_regions": { "type": "array", "maxItems": 512, "items": { "$ref": "#/$defs/HitRegion" } } } },
-            { "type": "object", "required": ["type"], "properties": { "type": { "const": "raw_text_field" }, "value": { "type": "string", "maxLength": 65536 } } }
-          ]
-        },
-        "style": { "type": "object" },
-        "children": { "type": "array", "items": { "$ref": "#/$defs/KernelLayer" } }
+        "left": { "type": "number" },
+        "top": { "type": "number" },
+        "right": { "type": "number" },
+        "bottom": { "type": "number" },
+        "z_index": { "type": "integer" }
+      }
+    },
+    "LayerStyle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": { "$ref": "#/$defs/UiSize" },
+        "height": { "$ref": "#/$defs/UiSize" },
+        "min_width": { "type": "number", "minimum": 0 },
+        "max_width": { "type": "number", "minimum": 0 },
+        "min_height": { "type": "number", "minimum": 0 },
+        "max_height": { "type": "number", "minimum": 0 },
+        "flex_grow": { "type": "number" },
+        "flex_shrink": { "type": "number" },
+        "padding": { "$ref": "#/$defs/Vec4" },
+        "opacity": { "type": "number" },
+        "transform": { "$ref": "#/$defs/Affine2D" },
+        "clip": { "$ref": "#/$defs/ClipShape" },
+        "position": { "$ref": "#/$defs/StackPos" }
+      }
+    },
+    "GridTrack": {
+      "oneOf": [
+        { "type": "object", "required": ["kind", "value"], "additionalProperties": false, "properties": { "kind": { "const": "px" }, "value": { "type": "number", "minimum": 0 } } },
+        { "type": "object", "required": ["kind", "value"], "additionalProperties": false, "properties": { "kind": { "const": "fr" }, "value": { "type": "number", "minimum": 0 } } },
+        { "type": "object", "required": ["kind"], "additionalProperties": false, "properties": { "kind": { "const": "auto" } } }
+      ]
+    },
+    "GradientStop": {
+      "type": "object",
+      "required": ["offset", "rgba"],
+      "additionalProperties": false,
+      "properties": {
+        "offset": { "type": "number", "minimum": 0, "maximum": 1 },
+        "rgba": { "$ref": "#/$defs/Rgba8" }
+      }
+    },
+    "KernelPaint": {
+      "oneOf": [
+        { "type": "object", "required": ["kind", "rgba"], "additionalProperties": false, "properties": { "kind": { "const": "solid" }, "rgba": { "$ref": "#/$defs/Rgba8" } } },
+        { "type": "object", "required": ["kind", "p0", "p1", "stops"], "additionalProperties": false, "properties": { "kind": { "const": "linear_gradient" }, "p0": { "$ref": "#/$defs/Vec2" }, "p1": { "$ref": "#/$defs/Vec2" }, "stops": { "type": "array", "minItems": 2, "maxItems": 16, "items": { "$ref": "#/$defs/GradientStop" } } } },
+        { "type": "object", "required": ["kind", "center", "radius", "stops"], "additionalProperties": false, "properties": { "kind": { "const": "radial_gradient" }, "center": { "$ref": "#/$defs/Vec2" }, "radius": { "type": "number", "exclusiveMinimum": 0 }, "stops": { "type": "array", "minItems": 2, "maxItems": 16, "items": { "$ref": "#/$defs/GradientStop" } } } },
+        { "type": "object", "required": ["kind", "center", "start_angle", "stops"], "additionalProperties": false, "properties": { "kind": { "const": "conic_gradient" }, "center": { "$ref": "#/$defs/Vec2" }, "start_angle": { "type": "number" }, "stops": { "type": "array", "minItems": 2, "maxItems": 16, "items": { "$ref": "#/$defs/GradientStop" } } } }
+      ]
+    },
+    "StrokeStyle": {
+      "type": "object",
+      "required": ["width", "paint"],
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "number", "minimum": 0 },
+        "paint": { "$ref": "#/$defs/KernelPaint" },
+        "cap": { "enum": ["butt", "round", "square"] },
+        "join": { "enum": ["miter", "round", "bevel"] },
+        "dash": { "type": "array", "items": { "type": "number", "minimum": 0 } }
+      }
+    },
+    "PathCommand": {
+      "oneOf": [
+        { "type": "object", "required": ["op", "p"], "additionalProperties": false, "properties": { "op": { "const": "move_to" }, "p": { "$ref": "#/$defs/Vec2" } } },
+        { "type": "object", "required": ["op", "p"], "additionalProperties": false, "properties": { "op": { "const": "line_to" }, "p": { "$ref": "#/$defs/Vec2" } } },
+        { "type": "object", "required": ["op", "ctrl", "to"], "additionalProperties": false, "properties": { "op": { "const": "quad_to" }, "ctrl": { "$ref": "#/$defs/Vec2" }, "to": { "$ref": "#/$defs/Vec2" } } },
+        { "type": "object", "required": ["op", "ctrl1", "ctrl2", "to"], "additionalProperties": false, "properties": { "op": { "const": "cubic_to" }, "ctrl1": { "$ref": "#/$defs/Vec2" }, "ctrl2": { "$ref": "#/$defs/Vec2" }, "to": { "$ref": "#/$defs/Vec2" } } },
+        { "type": "object", "required": ["op", "center", "radius", "start_angle", "end_angle"], "additionalProperties": false, "properties": { "op": { "const": "arc_to" }, "center": { "$ref": "#/$defs/Vec2" }, "radius": { "type": "number", "exclusiveMinimum": 0 }, "start_angle": { "type": "number" }, "end_angle": { "type": "number" } } },
+        { "type": "object", "required": ["op"], "additionalProperties": false, "properties": { "op": { "const": "close" } } }
+      ]
+    },
+    "VectorPathSpec": {
+      "type": "object",
+      "required": ["content_hash", "commands"],
+      "additionalProperties": false,
+      "properties": {
+        "content_hash": { "type": "integer", "minimum": 0 },
+        "commands": { "type": "array", "maxItems": 1024, "items": { "$ref": "#/$defs/PathCommand" } },
+        "fill_rule": { "enum": ["non_zero", "even_odd"] },
+        "fill": { "$ref": "#/$defs/KernelPaint" },
+        "stroke": { "$ref": "#/$defs/StrokeStyle" }
+      }
+    },
+    "ShapedTextSpec": {
+      "type": "object",
+      "required": ["pos", "text", "font_size", "color"],
+      "additionalProperties": false,
+      "properties": {
+        "pos": { "$ref": "#/$defs/Vec2" },
+        "text": { "type": "string" },
+        "font_size": { "type": "number", "minimum": 6, "maximum": 192 },
+        "weight": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "flags": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "font_asset": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "color": { "$ref": "#/$defs/Rgba8" },
+        "max_width": { "type": "number", "exclusiveMinimum": 0 },
+        "align": { "enum": ["left", "center", "right"] }
+      }
+    },
+    "DrawCommand": {
+      "oneOf": [
+        { "type": "object", "required": ["op", "rect"], "additionalProperties": false, "properties": { "op": { "const": "rect" }, "rect": { "$ref": "#/$defs/Vec4" }, "fill": { "$ref": "#/$defs/KernelPaint" }, "stroke": { "$ref": "#/$defs/StrokeStyle" } } },
+        { "type": "object", "required": ["op", "rect", "radius"], "additionalProperties": false, "properties": { "op": { "const": "rounded_rect" }, "rect": { "$ref": "#/$defs/Vec4" }, "radius": { "type": "number", "minimum": 0 }, "fill": { "$ref": "#/$defs/KernelPaint" }, "stroke": { "$ref": "#/$defs/StrokeStyle" } } },
+        { "type": "object", "required": ["op", "spec"], "additionalProperties": false, "properties": { "op": { "const": "vector_path" }, "spec": { "$ref": "#/$defs/VectorPathSpec" } } },
+        { "type": "object", "required": ["op", "p0", "p1", "width", "rgba"], "additionalProperties": false, "properties": { "op": { "const": "line" }, "p0": { "$ref": "#/$defs/Vec2" }, "p1": { "$ref": "#/$defs/Vec2" }, "width": { "type": "number", "minimum": 0 }, "rgba": { "$ref": "#/$defs/Rgba8" } } },
+        { "type": "object", "required": ["op", "spec"], "additionalProperties": false, "properties": { "op": { "const": "text" }, "spec": { "$ref": "#/$defs/ShapedTextSpec" } } },
+        { "type": "object", "required": ["op", "matrix"], "additionalProperties": false, "properties": { "op": { "const": "push_transform" }, "matrix": { "$ref": "#/$defs/Affine2D" } } },
+        { "type": "object", "required": ["op"], "additionalProperties": false, "properties": { "op": { "const": "pop_transform" } } },
+        { "type": "object", "required": ["op", "rect"], "additionalProperties": false, "properties": { "op": { "const": "push_clip_rect" }, "rect": { "$ref": "#/$defs/Vec4" } } },
+        { "type": "object", "required": ["op", "rect", "radius"], "additionalProperties": false, "properties": { "op": { "const": "push_clip_rounded" }, "rect": { "$ref": "#/$defs/Vec4" }, "radius": { "type": "number", "minimum": 0 } } },
+        { "type": "object", "required": ["op"], "additionalProperties": false, "properties": { "op": { "const": "pop_clip" } } }
+      ]
+    },
+    "DrawPayload": {
+      "oneOf": [
+        { "type": "object", "required": ["kind", "surface_id", "revision"], "additionalProperties": false, "properties": { "kind": { "const": "shdl_surface" }, "surface_id": { "type": "integer", "minimum": 0 }, "revision": { "type": "integer", "minimum": 0 } } },
+        { "type": "object", "required": ["kind", "commands"], "additionalProperties": false, "properties": { "kind": { "const": "inline" }, "commands": { "type": "array", "maxItems": 1024, "items": { "$ref": "#/$defs/DrawCommand" } } } }
+      ]
+    },
+    "HitShape": {
+      "oneOf": [
+        { "type": "object", "required": ["kind", "rect"], "additionalProperties": false, "properties": { "kind": { "const": "rect" }, "rect": { "$ref": "#/$defs/Vec4" } } },
+        { "type": "object", "required": ["kind", "rect", "radius"], "additionalProperties": false, "properties": { "kind": { "const": "rounded_rect" }, "rect": { "$ref": "#/$defs/Vec4" }, "radius": { "type": "number", "minimum": 0 } } },
+        { "type": "object", "required": ["kind", "center", "radius"], "additionalProperties": false, "properties": { "kind": { "const": "circle" }, "center": { "$ref": "#/$defs/Vec2" }, "radius": { "type": "number", "minimum": 0 } } },
+        { "type": "object", "required": ["kind", "points"], "additionalProperties": false, "properties": { "kind": { "const": "polygon" }, "points": { "type": "array", "maxItems": 128, "items": { "$ref": "#/$defs/Vec2" } } } },
+        { "type": "object", "required": ["kind", "points", "half_width"], "additionalProperties": false, "properties": { "kind": { "const": "polyline" }, "points": { "type": "array", "maxItems": 128, "items": { "$ref": "#/$defs/Vec2" } }, "half_width": { "type": "number", "minimum": 0 } } },
+        { "type": "object", "required": ["kind", "p0", "p1", "p2", "p3", "half_width"], "additionalProperties": false, "properties": { "kind": { "const": "cubic_bezier" }, "p0": { "$ref": "#/$defs/Vec2" }, "p1": { "$ref": "#/$defs/Vec2" }, "p2": { "$ref": "#/$defs/Vec2" }, "p3": { "$ref": "#/$defs/Vec2" }, "half_width": { "type": "number", "minimum": 0 } } }
+      ]
+    },
+    "HitRole": {
+      "oneOf": [
+        { "type": "object", "required": ["kind"], "additionalProperties": false, "properties": { "kind": { "const": "interactive" } } },
+        { "type": "object", "required": ["kind"], "additionalProperties": false, "properties": { "kind": { "const": "pass_through" } } },
+        { "type": "object", "required": ["kind"], "additionalProperties": false, "properties": { "kind": { "const": "window_drag" } } },
+        { "type": "object", "required": ["kind", "edge"], "additionalProperties": false, "properties": { "kind": { "const": "window_resize" }, "edge": { "$ref": "#/$defs/ResizeEdge" } } }
+      ]
+    },
+    "HitSemantics": {
+      "type": "object",
+      "required": ["role", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "role": { "enum": ["button", "checkbox", "slider", "text_input", "cell", "tab", "menu_item"] },
+        "label": { "type": "string" },
+        "value": { "type": "string" },
+        "checked": { "type": "boolean" }
       }
     },
     "HitRegion": {
       "type": "object",
       "required": ["region_id", "shape"],
+      "additionalProperties": false,
       "properties": {
-        "region_id": { "type": "integer" },
-        "shape": {
-          "type": "object",
-          "required": ["kind"],
-          "properties": {
-            "kind": { "enum": ["rect", "rounded_rect", "circle", "polygon", "polyline", "cubic_bezier"] }
-          }
-        },
-        "role": { "type": "object" },
-        "cursor": { "enum": ["Default", "Pointer", "Text", "Grab", "Crosshair", "NotAllowed", "Grabbing", "Move", "ResizeHorizontal", "ResizeVertical", "ResizeNwSe", "ResizeNeSw", "ZoomIn", "ZoomOut", "None", "default", "pointer", "text", "grab", "crosshair", "not_allowed", "grabbing", "move", "resize_horizontal", "resize_vertical", "resize_nw_se", "resize_ne_sw", "zoom_in", "zoom_out", "none"] },
-        "semantics": { "type": "object" }
+        "region_id": { "type": "integer", "minimum": 0 },
+        "shape": { "$ref": "#/$defs/HitShape" },
+        "role": { "$ref": "#/$defs/HitRole" },
+        "cursor": { "$ref": "#/$defs/CursorKind" },
+        "hover_tint": { "$ref": "#/$defs/Rgba8" },
+        "active_tint": { "$ref": "#/$defs/Rgba8" },
+        "tooltip": { "type": "string" },
+        "semantics": { "$ref": "#/$defs/HitSemantics" }
       }
+    },
+    "KernelLayer": {
+      "type": "object",
+      "required": ["id", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "integer", "minimum": 0 },
+        "kind": {
+          "oneOf": [
+            { "type": "object", "required": ["type"], "additionalProperties": false, "properties": { "type": { "const": "flex_box" }, "direction": { "enum": ["row", "column", "wrap", "grid"] }, "gap": { "$ref": "#/$defs/Vec2" }, "column_tracks": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/GridTrack" } }, "justify": { "enum": ["start", "center", "end", "stretch", "space_between"] }, "align": { "enum": ["start", "center", "end", "stretch", "space_between"] } } },
+            { "type": "object", "required": ["type"], "additionalProperties": false, "properties": { "type": { "const": "stack_box" } } },
+            { "type": "object", "required": ["type"], "additionalProperties": false, "properties": { "type": { "const": "scroll_viewport" }, "vertical": { "type": "boolean" }, "horizontal": { "type": "boolean" }, "virtual_content_size": { "$ref": "#/$defs/Vec2" }, "scrollbar": { "enum": ["auto", "hidden", "custom"] }, "scroll_offset": { "$ref": "#/$defs/Vec2" }, "scroll_sync_group_x": { "type": "integer", "minimum": 0, "maximum": 65535 }, "scroll_sync_group_y": { "type": "integer", "minimum": 0, "maximum": 65535 } } },
+            { "type": "object", "required": ["type"], "additionalProperties": false, "properties": { "type": { "const": "camera_viewport" }, "offset": { "$ref": "#/$defs/Vec2" }, "zoom": { "type": "number", "exclusiveMinimum": 0 }, "min_zoom": { "type": "number", "exclusiveMinimum": 0 }, "max_zoom": { "type": "number", "exclusiveMinimum": 0 }, "lock_x": { "type": "boolean" }, "lock_y": { "type": "boolean" }, "scroll_sync_group_x": { "type": "integer", "minimum": 0, "maximum": 65535 }, "scroll_sync_group_y": { "type": "integer", "minimum": 0, "maximum": 65535 } } },
+            { "type": "object", "required": ["type", "surface_id", "payload"], "additionalProperties": false, "properties": { "type": { "const": "draw_surface" }, "surface_id": { "type": "integer", "minimum": 0 }, "payload": { "$ref": "#/$defs/DrawPayload" }, "hit_regions": { "type": "array", "maxItems": 512, "items": { "$ref": "#/$defs/HitRegion" } } } },
+            { "type": "object", "required": ["type"], "additionalProperties": false, "properties": { "type": { "const": "raw_text_field" }, "value": { "type": "string", "maxLength": 65536 }, "placeholder": { "type": "string", "maxLength": 4096 }, "font_size": { "type": "number", "minimum": 6, "maximum": 192 }, "font_asset": { "type": "string", "minLength": 1, "maxLength": 128 }, "monospace": { "type": "boolean" }, "color": { "$ref": "#/$defs/Rgba8" }, "caret_color": { "$ref": "#/$defs/Rgba8" }, "selection_color": { "$ref": "#/$defs/Rgba8" }, "multiline": { "type": "boolean" }, "password": { "type": "boolean" }, "read_only": { "type": "boolean" }, "intercept_keys": { "type": "array", "maxItems": 32, "items": { "type": "string", "minLength": 1, "maxLength": 32 } } } }
+          ]
+        },
+        "style": { "$ref": "#/$defs/LayerStyle" },
+        "children": { "type": "array", "items": { "$ref": "#/$defs/KernelLayer" } }
+      }
+    },
+    "PluginSurfacePatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "background": { "type": "string" },
+        "background_end": { "type": "string" },
+        "border_color": { "type": "string" },
+        "border_width": { "type": "number", "minimum": 0 },
+        "border_style": { "enum": ["solid", "dashed", "dotted"] },
+        "corner_radius": { "type": "number", "minimum": 0 },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "shadow": { "type": "boolean" }
+      }
+    },
+    "PluginTextStylePatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "font_family": { "type": "string" },
+        "font_size": { "type": "number", "minimum": 6, "maximum": 256 },
+        "color": { "type": "string" },
+        "bold": { "type": "boolean" },
+        "italic": { "type": "boolean" },
+        "underline": { "type": "boolean" },
+        "strikethrough": { "type": "boolean" },
+        "align": { "enum": ["left", "center", "right"] },
+        "line_height": { "type": "number", "minimum": 0.8, "maximum": 4 }
+      }
+    },
+    "PluginPortSpec": {
+      "type": "object",
+      "required": ["name", "direction", "value_kind"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "direction": { "enum": ["input", "output", "bidirectional"] },
+        "value_kind": { "enum": ["any", "number", "text", "bool", "json", "color"] },
+        "label": { "type": "string" }
+      }
+    },
+    "PluginElementCaps": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rotatable": { "type": "boolean" },
+        "aspect_locked_by_default": { "type": "boolean" },
+        "min_width": { "type": "number", "minimum": 0, "maximum": 16384 },
+        "min_height": { "type": "number", "minimum": 0, "maximum": 16384 },
+        "connectable": { "type": "boolean" },
+        "ports": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/PluginPortSpec" } }
+      }
+    },
+    "PluginFallbackSummary": {
+      "type": "object",
+      "required": ["title"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "maxLength": 4096 },
+        "subtitle": { "type": "string", "maxLength": 4096 },
+        "searchable_text": { "type": "string", "maxLength": 4096 },
+        "accent_color": {
+          "type": "object",
+          "required": ["r", "g", "b", "a"],
+          "additionalProperties": false,
+          "properties": { "r": { "type": "number" }, "g": { "type": "number" }, "b": { "type": "number" }, "a": { "type": "number" } }
+        },
+        "preview_blob_ref": { "type": "string", "maxLength": 256 }
+      }
+    },
+    "PluginChecklistItem": {
+      "type": "object",
+      "required": ["content"],
+      "additionalProperties": false,
+      "properties": { "content": { "type": "string" }, "completed": { "type": "boolean" } }
+    },
+    "PluginLayerOp": {
+      "oneOf": [
+        { "type": "object", "required": ["action", "name"], "additionalProperties": false, "properties": { "action": { "const": "create" }, "name": { "type": "string", "minLength": 1, "maxLength": 128 } } },
+        { "type": "object", "required": ["action", "layer_id", "name"], "additionalProperties": false, "properties": { "action": { "const": "rename" }, "layer_id": { "$ref": "#/$defs/U64OrString" }, "name": { "type": "string", "minLength": 1, "maxLength": 128 } } },
+        { "type": "object", "required": ["action", "layer_id", "visible"], "additionalProperties": false, "properties": { "action": { "const": "set_visible" }, "layer_id": { "$ref": "#/$defs/U64OrString" }, "visible": { "type": "boolean" } } },
+        { "type": "object", "required": ["action", "layer_id", "locked"], "additionalProperties": false, "properties": { "action": { "const": "set_locked" }, "layer_id": { "$ref": "#/$defs/U64OrString" }, "locked": { "type": "boolean" } } },
+        { "type": "object", "required": ["action", "layer_id", "index"], "additionalProperties": false, "properties": { "action": { "const": "reorder" }, "layer_id": { "$ref": "#/$defs/U64OrString" }, "index": { "type": "integer", "minimum": 0 } } }
+      ]
+    },
+    "PluginBoardOp": {
+      "oneOf": [
+        { "type": "object", "required": ["kind", "root_title", "branches"], "additionalProperties": false, "properties": { "kind": { "const": "create_mindmap_tree" }, "root_title": { "type": "string" }, "branches": { "type": "array", "maxItems": 24, "items": { "type": "object", "required": ["title"], "additionalProperties": false, "properties": { "title": { "type": "string" }, "children": { "type": "array", "maxItems": 16, "items": { "type": "string" } } } } } } },
+        { "type": "object", "required": ["kind", "text"], "additionalProperties": false, "properties": { "kind": { "const": "create_sticky_note" }, "text": { "type": "string" }, "offset_x": { "type": "number" }, "offset_y": { "type": "number" }, "world_coords": { "type": "boolean" }, "surface": { "$ref": "#/$defs/PluginSurfacePatch" }, "text_style": { "$ref": "#/$defs/PluginTextStylePatch" } } },
+        { "type": "object", "required": ["kind", "title", "markdown"], "additionalProperties": false, "properties": { "kind": { "const": "create_markdown_note_card" }, "title": { "type": "string" }, "markdown": { "type": "string" }, "vault_path": { "type": ["string", "null"] }, "offset_x": { "type": "number" }, "offset_y": { "type": "number" }, "x": { "type": "number" }, "y": { "type": "number" } } },
+        { "type": "object", "required": ["kind", "plugin_id", "element_type", "w", "h", "state", "fallback"], "additionalProperties": false, "properties": { "kind": { "const": "create_plugin_element" }, "plugin_id": { "type": "string" }, "element_type": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" }, "world_coords": { "type": "boolean" }, "w": { "type": "number", "minimum": 48, "maximum": 4096 }, "h": { "type": "number", "minimum": 48, "maximum": 4096 }, "state": {}, "fallback": { "$ref": "#/$defs/PluginFallbackSummary" }, "caps": { "$ref": "#/$defs/PluginElementCaps" } } },
+        { "type": "object", "required": ["kind", "url", "title"], "additionalProperties": false, "properties": { "kind": { "const": "create_url_card" }, "url": { "type": "string", "maxLength": 4096 }, "title": { "type": "string" }, "description": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" }, "world_coords": { "type": "boolean" }, "w": { "type": "number" }, "h": { "type": "number" } } },
+        { "type": "object", "required": ["kind", "content", "w", "h"], "additionalProperties": false, "properties": { "kind": { "const": "create_text_card" }, "content": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" }, "world_coords": { "type": "boolean" }, "w": { "type": "number", "minimum": 48, "maximum": 4096 }, "h": { "type": "number", "minimum": 48, "maximum": 4096 }, "font_size": { "type": "number", "minimum": 8, "maximum": 144 }, "surface": { "$ref": "#/$defs/PluginSurfacePatch" }, "text_style": { "$ref": "#/$defs/PluginTextStylePatch" } } },
+        { "type": "object", "required": ["kind", "shape_kind", "content", "w", "h"], "additionalProperties": false, "properties": { "kind": { "const": "create_shape_card" }, "shape_kind": { "type": "string" }, "content": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" }, "world_coords": { "type": "boolean" }, "w": { "type": "number", "minimum": 48, "maximum": 4096 }, "h": { "type": "number", "minimum": 48, "maximum": 4096 }, "surface": { "$ref": "#/$defs/PluginSurfacePatch" }, "text_style": { "$ref": "#/$defs/PluginTextStylePatch" } } },
+        { "type": "object", "required": ["kind", "element_kind", "w", "h"], "additionalProperties": false, "properties": { "kind": { "const": "create_element" }, "element_kind": { "enum": ["frame", "checklist", "kanban", "table", "doc", "image", "video", "audio", "file_card", "model3d", "draw", "color_swatch"] }, "x": { "type": "number" }, "y": { "type": "number" }, "world_coords": { "type": "boolean" }, "w": { "type": "number", "minimum": 16, "maximum": 8192 }, "h": { "type": "number", "minimum": 16, "maximum": 8192 }, "title": { "type": "string" }, "subtitle": { "type": "string" }, "content": { "type": "string" }, "color": { "type": "string" }, "asset_ref": { "type": "string" }, "items": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/PluginChecklistItem" } }, "columns": { "type": "array", "maxItems": 64, "items": { "type": "string" } }, "rows": { "type": "array", "maxItems": 64, "items": { "type": "array", "maxItems": 64, "items": { "type": "string" } } }, "points": { "type": "array", "maxItems": 1024, "items": { "$ref": "#/$defs/Vec2" } }, "stroke_width": { "type": "number", "minimum": 0.5, "maximum": 64 }, "surface": { "$ref": "#/$defs/PluginSurfacePatch" }, "text_style": { "$ref": "#/$defs/PluginTextStylePatch" } } },
+        { "type": "object", "required": ["kind", "element_id"], "additionalProperties": false, "properties": { "kind": { "const": "update_element" }, "element_id": { "$ref": "#/$defs/U64OrString" }, "x": { "type": "number" }, "y": { "type": "number" }, "w": { "type": "number", "minimum": 16, "maximum": 8192 }, "h": { "type": "number", "minimum": 16, "maximum": 8192 }, "rotation_deg": { "type": "number" }, "content": { "type": "string" }, "title": { "type": "string" }, "subtitle": { "type": "string" }, "color": { "type": "string" }, "url": { "type": "string" }, "shape_kind": { "type": "string" }, "items": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/PluginChecklistItem" } }, "columns": { "type": "array", "maxItems": 64, "items": { "type": "string" } }, "rows": { "type": "array", "maxItems": 64, "items": { "type": "array", "maxItems": 64, "items": { "type": "string" } } }, "locked": { "type": "boolean" }, "layer_id": { "$ref": "#/$defs/U64OrString" }, "parent_id": { "type": ["integer", "string", "null"] }, "surface": { "$ref": "#/$defs/PluginSurfacePatch" }, "text_style": { "$ref": "#/$defs/PluginTextStylePatch" }, "plugin_state": {}, "plugin_fallback": { "$ref": "#/$defs/PluginFallbackSummary" }, "plugin_blob_refs": { "type": "array", "maxItems": 256, "items": { "type": "string" } } } },
+        { "type": "object", "required": ["kind", "element_ids"], "additionalProperties": false, "properties": { "kind": { "const": "delete_elements" }, "element_ids": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/U64OrString" } } } },
+        { "type": "object", "required": ["kind", "element_ids"], "additionalProperties": false, "properties": { "kind": { "const": "set_selection" }, "element_ids": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/U64OrString" } } } },
+        { "type": "object", "required": ["kind", "from_index", "to_index"], "additionalProperties": false, "properties": { "kind": { "const": "connect_created" }, "from_index": { "type": "integer", "minimum": 0 }, "to_index": { "type": "integer", "minimum": 0 }, "label": { "type": "string", "maxLength": 128 }, "color": { "type": "string" }, "line_style": { "enum": ["solid", "dashed", "dotted"] }, "arrow_end": { "enum": ["none", "arrow", "point_arrow", "diamond", "circle"] } } },
+        { "type": "object", "required": ["kind", "from_element_id", "to_element_id"], "additionalProperties": false, "properties": { "kind": { "const": "connect_elements" }, "from_element_id": { "$ref": "#/$defs/U64OrString" }, "to_element_id": { "$ref": "#/$defs/U64OrString" }, "from_side": { "enum": ["top", "right", "bottom", "left"] }, "to_side": { "enum": ["top", "right", "bottom", "left"] }, "from_port": { "type": "string" }, "to_port": { "type": "string" }, "label": { "type": "string", "maxLength": 128 }, "color": { "type": "string" }, "line_style": { "enum": ["solid", "dashed", "dotted"] }, "arrow_end": { "enum": ["none", "arrow", "point_arrow", "diamond", "circle"] } } },
+        { "type": "object", "required": ["kind", "connector_id"], "additionalProperties": false, "properties": { "kind": { "const": "update_connector" }, "connector_id": { "$ref": "#/$defs/U64OrString" }, "from_element_id": { "$ref": "#/$defs/U64OrString" }, "to_element_id": { "$ref": "#/$defs/U64OrString" }, "label": { "type": ["string", "null"], "maxLength": 128 } } },
+        { "type": "object", "required": ["kind", "connector_id"], "additionalProperties": false, "properties": { "kind": { "const": "delete_connector" }, "connector_id": { "$ref": "#/$defs/U64OrString" } } },
+        { "type": "object", "required": ["kind", "op"], "additionalProperties": false, "properties": { "kind": { "const": "manage_layer" }, "op": { "$ref": "#/$defs/PluginLayerOp" } } }
+      ]
+    },
+    "ToolColorSpec": {
+      "oneOf": [
+        { "type": "object", "required": ["Rgba"], "additionalProperties": false, "properties": { "Rgba": { "$ref": "#/$defs/Rgba8" } } },
+        { "type": "object", "required": ["ThemeToken"], "additionalProperties": false, "properties": { "ThemeToken": { "enum": ["CanvasBg", "ElementBg", "ElementText", "UiAccent", "UiBorder", "UiIcon", "ElementHighlight", "Connector"] } } }
+      ]
+    },
+    "ToolPreviewShape": {
+      "oneOf": [
+        { "type": "object", "required": ["kind", "rect", "stroke_width", "stroke"], "additionalProperties": false, "properties": { "kind": { "const": "rect" }, "rect": { "$ref": "#/$defs/Vec4" }, "stroke_width": { "type": "number", "minimum": 0 }, "dashed": { "type": "boolean" }, "stroke": { "$ref": "#/$defs/ToolColorSpec" }, "fill": { "$ref": "#/$defs/ToolColorSpec" } } },
+        { "type": "object", "required": ["kind", "from", "to", "stroke_width", "color"], "additionalProperties": false, "properties": { "kind": { "const": "line" }, "from": { "$ref": "#/$defs/Vec2" }, "to": { "$ref": "#/$defs/Vec2" }, "stroke_width": { "type": "number", "minimum": 0 }, "dashed": { "type": "boolean" }, "color": { "$ref": "#/$defs/ToolColorSpec" } } },
+        { "type": "object", "required": ["kind", "points", "stroke_width", "color"], "additionalProperties": false, "properties": { "kind": { "const": "polyline" }, "points": { "type": "array", "maxItems": 512, "items": { "$ref": "#/$defs/Vec2" } }, "stroke_width": { "type": "number", "minimum": 0 }, "dashed": { "type": "boolean" }, "color": { "$ref": "#/$defs/ToolColorSpec" } } },
+        { "type": "object", "required": ["kind", "center", "radius", "stroke_width", "stroke"], "additionalProperties": false, "properties": { "kind": { "const": "circle" }, "center": { "$ref": "#/$defs/Vec2" }, "radius": { "type": "number", "minimum": 0 }, "stroke_width": { "type": "number", "minimum": 0 }, "stroke": { "$ref": "#/$defs/ToolColorSpec" }, "fill": { "$ref": "#/$defs/ToolColorSpec" } } },
+        { "type": "object", "required": ["kind", "pos", "text", "color"], "additionalProperties": false, "properties": { "kind": { "const": "label" }, "pos": { "$ref": "#/$defs/Vec2" }, "text": { "type": "string", "maxLength": 256 }, "color": { "$ref": "#/$defs/ToolColorSpec" } } }
+      ]
+    },
+    "PluginToolOutcome": {
+      "type": "object",
+      "required": ["handled"],
+      "additionalProperties": false,
+      "properties": {
+        "handled": { "type": "boolean" },
+        "clear_preview": { "type": "boolean" },
+        "preview": { "type": "array", "maxItems": 128, "items": { "$ref": "#/$defs/ToolPreviewShape" } },
+        "cursor": { "$ref": "#/$defs/CursorKind" },
+        "deactivate_tool": { "type": "boolean" },
+        "commit": { "type": "object", "required": ["undo_label", "ops"], "additionalProperties": false, "properties": { "undo_label": { "type": "string" }, "ops": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/PluginBoardOp" } } } },
+        "notice": { "type": "string", "maxLength": 240 },
+        "host_requests": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/HostRequest" } }
+      }
+    },
+    "ScenePatchOp": {
+      "oneOf": [
+        { "type": "object", "required": ["op", "title"], "additionalProperties": false, "properties": { "op": { "const": "set_title" }, "title": { "type": "string" } } },
+        { "type": "object", "required": ["op", "pill_badge"], "additionalProperties": false, "properties": { "op": { "const": "set_pill_badge" }, "pill_badge": { "type": ["string", "null"], "maxLength": 24 }, "pill_badge_tone": { "oneOf": [{ "$ref": "#/$defs/BadgeTone" }, { "type": "null" }] } } },
+        { "type": "object", "required": ["op", "window_style"], "additionalProperties": false, "properties": { "op": { "const": "set_window_style" }, "window_style": { "oneOf": [{ "$ref": "#/$defs/HudWindowStyle" }, { "type": "null" }] } } },
+        { "type": "object", "required": ["op", "header_actions"], "additionalProperties": false, "properties": { "op": { "const": "set_header_actions" }, "header_actions": { "type": "array", "maxItems": 3, "items": { "$ref": "#/$defs/HudHeaderAction" } } } },
+        { "type": "object", "required": ["op", "layer"], "additionalProperties": false, "properties": { "op": { "const": "replace_layer" }, "layer": { "$ref": "#/$defs/KernelLayer" } } },
+        { "type": "object", "required": ["op", "parent_id", "index", "layer"], "additionalProperties": false, "properties": { "op": { "const": "insert_layer" }, "parent_id": { "type": "integer", "minimum": 0 }, "index": { "type": "integer", "minimum": 0 }, "layer": { "$ref": "#/$defs/KernelLayer" } } },
+        { "type": "object", "required": ["op", "layer_id"], "additionalProperties": false, "properties": { "op": { "const": "remove_layer" }, "layer_id": { "type": "integer", "minimum": 0 } } },
+        { "type": "object", "required": ["op", "layer_id", "transform"], "additionalProperties": false, "properties": { "op": { "const": "set_layer_transform" }, "layer_id": { "type": "integer", "minimum": 0 }, "transform": { "oneOf": [{ "$ref": "#/$defs/Affine2D" }, { "type": "null" }] } } },
+        { "type": "object", "required": ["op", "layer_id", "style"], "additionalProperties": false, "properties": { "op": { "const": "set_layer_style" }, "layer_id": { "type": "integer", "minimum": 0 }, "style": { "$ref": "#/$defs/LayerStyle" } } },
+        { "type": "object", "required": ["op", "layer_id", "hit_regions"], "additionalProperties": false, "properties": { "op": { "const": "set_hit_regions" }, "layer_id": { "type": "integer", "minimum": 0 }, "hit_regions": { "type": "array", "maxItems": 512, "items": { "$ref": "#/$defs/HitRegion" } } } },
+        { "type": "object", "required": ["op", "layer_id", "offset"], "additionalProperties": false, "properties": { "op": { "const": "set_viewport_scroll" }, "layer_id": { "type": "integer", "minimum": 0 }, "offset": { "$ref": "#/$defs/Vec2" } } },
+        { "type": "object", "required": ["op", "layer_id", "offset", "zoom"], "additionalProperties": false, "properties": { "op": { "const": "set_viewport_camera" }, "layer_id": { "type": "integer", "minimum": 0 }, "offset": { "$ref": "#/$defs/Vec2" }, "zoom": { "type": "number", "exclusiveMinimum": 0 } } },
+        { "type": "object", "required": ["op", "layer"], "additionalProperties": false, "properties": { "op": { "const": "upsert_floating_layer" }, "layer": { "$ref": "#/$defs/FloatingLayer" } } },
+        { "type": "object", "required": ["op", "layer_id"], "additionalProperties": false, "properties": { "op": { "const": "remove_floating_layer" }, "layer_id": { "type": "integer", "minimum": 1 } } },
+        { "type": "object", "required": ["op", "surface_id", "revision"], "additionalProperties": false, "properties": { "op": { "const": "invalidate_draw_surface" }, "surface_id": { "type": "integer", "minimum": 0 }, "revision": { "type": "integer", "minimum": 0 } } },
+        { "type": "object", "required": ["op", "shader_id"], "additionalProperties": false, "properties": { "op": { "const": "set_shader_uniforms" }, "shader_id": { "type": "integer", "minimum": 1 }, "params0": { "$ref": "#/$defs/Vec4" }, "params1": { "$ref": "#/$defs/Vec4" }, "extra_params": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/Vec4" } }, "input_a": { "$ref": "#/$defs/KernelTextureRef" }, "input_b": { "$ref": "#/$defs/KernelTextureRef" } } },
+        { "type": "object", "required": ["op", "layer_id", "start", "end"], "additionalProperties": false, "properties": { "op": { "const": "set_text_selection" }, "layer_id": { "type": "integer", "minimum": 0 }, "start": { "type": "integer", "minimum": 0 }, "end": { "type": "integer", "minimum": 0 } } },
+        { "type": "object", "required": ["op", "layer_id", "value"], "additionalProperties": false, "properties": { "op": { "const": "set_raw_text_value" }, "layer_id": { "type": "integer", "minimum": 0 }, "value": { "type": "string", "maxLength": 65536 } } }
+      ]
     },
     "HudScenePatch": {
       "type": "object",
       "required": ["panel_id", "ops"],
+      "additionalProperties": false,
       "properties": {
         "panel_id": { "type": "string" },
-        "ops": {
-          "type": "array",
-          "maxItems": 512,
-          "items": {
-            "type": "object",
-            "required": ["op"],
-            "properties": {
-              "op": { "enum": ["set_title", "set_pill_badge", "set_window_style", "set_header_actions", "replace_layer", "insert_layer", "remove_layer", "set_layer_transform", "set_layer_style", "set_hit_regions", "set_viewport_scroll", "set_viewport_camera", "upsert_floating_layer", "remove_floating_layer", "invalidate_draw_surface", "set_shader_uniforms", "set_text_selection", "set_raw_text_value"] }
-            }
-          }
-        }
+        "ops": { "type": "array", "maxItems": 512, "items": { "$ref": "#/$defs/ScenePatchOp" } }
       }
     },
     "HostRequest": {
-      "type": "object",
-      "required": ["op"],
-      "properties": {
-        "op": { "enum": ["read_selection", "read_board", "read_workspace", "commit_board_ops", "kv_get", "kv_set", "kv_delete", "kv_list", "http_stream_start", "http_stream_cancel", "focus_element", "open_plugin_settings", "cloud_files_list", "cloud_files_read", "cloud_files_write", "cloud_files_mkdir", "cloud_files_rename", "cloud_files_trash", "cloud_files_resolve_conflict", "cloud_files_sync_now", "clipboard_read", "clipboard_write", "fs_pick_read_file", "fs_pick_save_file", "blob_store", "blob_read", "schedule_timer", "cancel_timer", "send_plugin_message", "show_notice", "open_panel", "close_panel", "resize_panel", "position_panel", "start_window_drag", "start_window_resize", "measure_text_batch", "pick_color", "request_repaint_after", "subscribe_frame_tick", "play_audio", "set_audio_params", "stop_audio", "invalidate_hud_surface", "register_hud_shader", "unregister_hud_shader", "set_shader_uniforms", "set_ime_state", "start_hud_drag", "cancel_hud_drag", "set_text_selection"] }
-      }
+      "oneOf": [
+        { "type": "object", "required": ["op", "req_id"], "additionalProperties": false, "properties": { "op": { "const": "read_selection" }, "req_id": { "$ref": "#/$defs/U64OrString" } } },
+        { "type": "object", "required": ["op", "req_id"], "additionalProperties": false, "properties": { "op": { "const": "read_board" }, "req_id": { "$ref": "#/$defs/U64OrString" } } },
+        { "type": "object", "required": ["op", "req_id"], "additionalProperties": false, "properties": { "op": { "const": "read_workspace" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "query": { "type": "string", "maxLength": 256 }, "board_id": { "type": "string", "maxLength": 128 } } },
+        { "type": "object", "required": ["op", "req_id", "undo_label", "ops"], "additionalProperties": false, "properties": { "op": { "const": "commit_board_ops" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "undo_label": { "type": "string" }, "ops": { "type": "array", "maxItems": 128, "items": { "$ref": "#/$defs/PluginBoardOp" } } } },
+        { "type": "object", "required": ["op", "req_id", "key"], "additionalProperties": false, "properties": { "op": { "const": "kv_get" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "key": { "type": "string", "minLength": 1, "maxLength": 256 } } },
+        { "type": "object", "required": ["op", "key"], "additionalProperties": false, "properties": { "op": { "const": "kv_set" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "key": { "type": "string", "minLength": 1, "maxLength": 256 }, "value": { "type": "string" }, "value_base64": { "type": "string" } } },
+        { "type": "object", "required": ["op", "key"], "additionalProperties": false, "properties": { "op": { "const": "kv_delete" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "key": { "type": "string", "minLength": 1, "maxLength": 256 } } },
+        { "type": "object", "required": ["op", "req_id"], "additionalProperties": false, "properties": { "op": { "const": "kv_list" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "prefix": { "type": "string", "maxLength": 256 } } },
+        { "type": "object", "required": ["op", "stream_id", "method", "url"], "additionalProperties": false, "properties": { "op": { "const": "http_stream_start" }, "stream_id": { "$ref": "#/$defs/U64OrString" }, "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"] }, "url": { "type": "string" }, "headers": { "type": "array", "items": { "type": "array", "prefixItems": [{ "type": "string" }, { "type": "string" }], "minItems": 2, "maxItems": 2 } }, "secret_slot": { "type": ["string", "null"] }, "body": { "type": "string" }, "body_base64": { "type": "string" }, "binary_response": { "type": "boolean" } } },
+        { "type": "object", "required": ["op", "stream_id"], "additionalProperties": false, "properties": { "op": { "const": "http_stream_cancel" }, "stream_id": { "$ref": "#/$defs/U64OrString" } } },
+        { "type": "object", "required": ["op", "element_id"], "additionalProperties": false, "properties": { "op": { "const": "focus_element" }, "element_id": { "$ref": "#/$defs/U64OrString" } } },
+        { "type": "object", "required": ["op"], "additionalProperties": false, "properties": { "op": { "const": "open_plugin_settings" }, "section": { "enum": ["general", "permissions", "secrets"] } } },
+        { "type": "object", "required": ["op", "req_id"], "additionalProperties": false, "properties": { "op": { "const": "cloud_files_list" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "path": { "type": "string", "maxLength": 256 } } },
+        { "type": "object", "required": ["op", "req_id", "path"], "additionalProperties": false, "properties": { "op": { "const": "cloud_files_read" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "path": { "type": "string", "maxLength": 256 } } },
+        { "type": "object", "required": ["op", "req_id", "path"], "additionalProperties": false, "properties": { "op": { "const": "cloud_files_write" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "path": { "type": "string", "maxLength": 256 }, "content": { "type": "string" }, "content_base64": { "type": "string" }, "expected_etag": { "type": ["string", "null"] } } },
+        { "type": "object", "required": ["op", "req_id", "path"], "additionalProperties": false, "properties": { "op": { "const": "cloud_files_mkdir" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "path": { "type": "string", "maxLength": 256 } } },
+        { "type": "object", "required": ["op", "req_id", "from_path", "to_path"], "additionalProperties": false, "properties": { "op": { "const": "cloud_files_rename" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "from_path": { "type": "string", "maxLength": 256 }, "to_path": { "type": "string", "maxLength": 256 } } },
+        { "type": "object", "required": ["op", "req_id", "path"], "additionalProperties": false, "properties": { "op": { "const": "cloud_files_trash" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "path": { "type": "string", "maxLength": 256 } } },
+        { "type": "object", "required": ["op", "req_id", "path", "choice"], "additionalProperties": false, "properties": { "op": { "const": "cloud_files_resolve_conflict" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "path": { "type": "string", "maxLength": 256 }, "choice": { "enum": ["keep_local", "keep_remote"] } } },
+        { "type": "object", "required": ["op", "req_id"], "additionalProperties": false, "properties": { "op": { "const": "cloud_files_sync_now" }, "req_id": { "$ref": "#/$defs/U64OrString" } } },
+        { "type": "object", "required": ["op", "req_id"], "additionalProperties": false, "properties": { "op": { "const": "clipboard_read" }, "req_id": { "$ref": "#/$defs/U64OrString" } } },
+        { "type": "object", "required": ["op", "req_id", "text"], "additionalProperties": false, "properties": { "op": { "const": "clipboard_write" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "text": { "type": "string", "maxLength": 262144 } } },
+        { "type": "object", "required": ["op", "req_id"], "additionalProperties": false, "properties": { "op": { "const": "fs_pick_read_file" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "title": { "type": "string", "maxLength": 128 }, "extensions": { "type": "array", "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 16 } }, "binary": { "type": "boolean" }, "multiple": { "type": "boolean" } } },
+        { "type": "object", "required": ["op", "req_id"], "additionalProperties": false, "properties": { "op": { "const": "fs_pick_save_file" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "suggested_name": { "type": "string", "maxLength": 128 }, "content": { "type": "string" }, "content_base64": { "type": "string" } } },
+        { "type": "object", "required": ["op", "req_id", "bytes_base64", "mime_type"], "additionalProperties": false, "properties": { "op": { "const": "blob_store" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "bytes_base64": { "type": "string", "minLength": 1 }, "mime_type": { "type": "string", "minLength": 1, "maxLength": 128 } } },
+        { "type": "object", "required": ["op", "req_id", "blob_ref"], "additionalProperties": false, "properties": { "op": { "const": "blob_read" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "blob_ref": { "type": "string", "minLength": 1, "maxLength": 512 } } },
+        { "type": "object", "required": ["op", "timer_id", "delay_ms"], "additionalProperties": false, "properties": { "op": { "const": "schedule_timer" }, "timer_id": { "$ref": "#/$defs/U64OrString" }, "delay_ms": { "type": "integer", "minimum": 50, "maximum": 86400000 }, "repeat": { "type": "boolean" } } },
+        { "type": "object", "required": ["op", "timer_id"], "additionalProperties": false, "properties": { "op": { "const": "cancel_timer" }, "timer_id": { "$ref": "#/$defs/U64OrString" } } },
+        { "type": "object", "required": ["op", "target_plugin_id", "channel", "payload"], "additionalProperties": false, "properties": { "op": { "const": "send_plugin_message" }, "target_plugin_id": { "type": "string", "minLength": 1, "maxLength": 128 }, "channel": { "type": "string", "minLength": 1, "maxLength": 64 }, "payload": {} } },
+        { "type": "object", "required": ["op", "message"], "additionalProperties": false, "properties": { "op": { "const": "show_notice" }, "message": { "type": "string", "minLength": 1, "maxLength": 240 }, "tone": { "$ref": "#/$defs/BannerTone" } } },
+        { "type": "object", "required": ["op", "panel_id"], "additionalProperties": false, "properties": { "op": { "const": "open_panel" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 } } },
+        { "type": "object", "required": ["op"], "additionalProperties": false, "properties": { "op": { "const": "close_panel" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 } } },
+        { "type": "object", "required": ["op"], "additionalProperties": false, "properties": { "op": { "const": "resize_panel" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 }, "width": { "type": "number", "minimum": 64, "maximum": 3840 }, "height": { "type": "number", "minimum": 32, "maximum": 2160 } } },
+        { "type": "object", "required": ["op", "anchor"], "additionalProperties": false, "properties": { "op": { "const": "position_panel" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 }, "anchor": { "$ref": "#/$defs/UiPanelAnchor" } } },
+        { "type": "object", "required": ["op"], "additionalProperties": false, "properties": { "op": { "const": "start_window_drag" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 } } },
+        { "type": "object", "required": ["op", "edge"], "additionalProperties": false, "properties": { "op": { "const": "start_window_resize" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 }, "edge": { "$ref": "#/$defs/ResizeEdge" } } },
+        { "type": "object", "required": ["op", "req_id", "items"], "additionalProperties": false, "properties": { "op": { "const": "measure_text_batch" }, "req_id": { "$ref": "#/$defs/U64OrString" }, "items": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/MeasureTextItem" } } } },
+        { "type": "object", "required": ["op", "req_id"], "additionalProperties": false, "properties": { "op": { "const": "pick_color" }, "req_id": { "$ref": "#/$defs/U64OrString" } } },
+        { "type": "object", "required": ["op", "delay_ms"], "additionalProperties": false, "properties": { "op": { "const": "request_repaint_after" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 }, "delay_ms": { "type": "integer", "minimum": 0, "maximum": 60000 } } },
+        { "type": "object", "required": ["op", "max_fps"], "additionalProperties": false, "properties": { "op": { "const": "subscribe_frame_tick" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 }, "max_fps": { "type": "integer", "minimum": 0, "maximum": 60 } } },
+        { "type": "object", "required": ["op", "voice_id", "source"], "additionalProperties": false, "properties": { "op": { "const": "play_audio" }, "voice_id": { "type": "integer", "minimum": 1 }, "source": { "$ref": "#/$defs/HudAudioSource" }, "gain": { "type": "number", "minimum": 0, "maximum": 2 }, "pan": { "type": "number", "minimum": -1, "maximum": 1 }, "pitch": { "type": "number", "minimum": 0.25, "maximum": 4 }, "looped": { "type": "boolean" } } },
+        { "type": "object", "required": ["op", "voice_id"], "additionalProperties": false, "properties": { "op": { "const": "set_audio_params" }, "voice_id": { "type": "integer", "minimum": 1 }, "gain": { "type": "number", "minimum": 0, "maximum": 2 }, "pan": { "type": "number", "minimum": -1, "maximum": 1 }, "pitch": { "type": "number", "minimum": 0.25, "maximum": 4 } } },
+        { "type": "object", "required": ["op"], "additionalProperties": false, "properties": { "op": { "const": "stop_audio" }, "voice_id": { "type": "integer", "minimum": 1 } } },
+        { "type": "object", "required": ["op", "surface_id"], "additionalProperties": false, "properties": { "op": { "const": "invalidate_hud_surface" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 }, "surface_id": { "type": "integer", "minimum": 0 }, "filter": { "enum": ["linear", "nearest"] } } },
+        { "type": "object", "required": ["op", "spec"], "additionalProperties": false, "properties": { "op": { "const": "register_hud_shader" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 }, "spec": { "$ref": "#/$defs/HudShaderRegisterSpec" } } },
+        { "type": "object", "required": ["op", "shader_id"], "additionalProperties": false, "properties": { "op": { "const": "unregister_hud_shader" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 }, "shader_id": { "type": "integer", "minimum": 1 } } },
+        { "type": "object", "required": ["op", "update"], "additionalProperties": false, "properties": { "op": { "const": "set_shader_uniforms" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 }, "update": { "$ref": "#/$defs/HudShaderUniformUpdate" } } },
+        { "type": "object", "required": ["op", "active"], "additionalProperties": false, "properties": { "op": { "const": "set_ime_state" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 }, "active": { "type": "boolean" }, "cursor_rect": { "$ref": "#/$defs/Vec4" }, "purpose": { "enum": ["normal", "code", "number", "password", "search"] }, "surrounding_text": { "type": "string", "maxLength": 4096 }, "selection_utf8": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 2, "maxItems": 2 } } },
+        { "type": "object", "required": ["op", "payload", "label"], "additionalProperties": false, "properties": { "op": { "const": "start_hud_drag" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 }, "payload": { "type": "string", "minLength": 1, "maxLength": 16384 }, "label": { "type": "string", "maxLength": 128 }, "ghost_floating_layer_id": { "type": "integer", "minimum": 1 }, "allow_board_drop": { "type": "boolean" } } },
+        { "type": "object", "required": ["op"], "additionalProperties": false, "properties": { "op": { "const": "cancel_hud_drag" } } },
+        { "type": "object", "required": ["op", "layer_id", "start", "end"], "additionalProperties": false, "properties": { "op": { "const": "set_text_selection" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 }, "layer_id": { "type": "integer", "minimum": 0 }, "start": { "type": "integer", "minimum": 0 }, "end": { "type": "integer", "minimum": 0 } } }
+      ]
     }
   }
 }

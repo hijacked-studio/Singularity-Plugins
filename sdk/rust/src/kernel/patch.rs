@@ -3,8 +3,9 @@
 use crate::json::JsonWriter;
 use crate::kernel::floating::FloatingLayerBuilder;
 use crate::kernel::hit::{HitRegionBuilder, write_f32_arr};
-use crate::kernel::scene::KernelLayerBuilder;
+use crate::kernel::scene::{HudHeaderAction, KernelLayerBuilder};
 use crate::kernel::types::{HudWindowStyle, LayerStyle};
+use crate::protocol::HudShaderUniformUpdate;
 
 /// Builds a JSON `HudScenePatch` containing incremental `ScenePatchOp` entries.
 #[derive(Debug, Default)]
@@ -56,6 +57,18 @@ impl ScenePatchBuilder {
             }
         }
         w.end_object();
+        self.ops.push(w.finish_string());
+        self
+    }
+    pub fn set_header_actions(&mut self, actions: &[HudHeaderAction<'_>]) -> &mut Self {
+        let mut w = JsonWriter::new();
+        w.begin_object()
+            .field_str("op", "set_header_actions")
+            .begin_field_array("header_actions");
+        for action in actions {
+            w.val_raw(&action.to_json());
+        }
+        w.end_array().end_object();
         self.ops.push(w.finish_string());
         self
     }
@@ -185,6 +198,14 @@ impl ScenePatchBuilder {
             .field_str("op", "set_shader_uniforms")
             .field_raw_obj_tail(fields_json)
             .end_object();
+        self.ops.push(w.finish_string());
+        self
+    }
+    pub fn set_shader_uniforms(&mut self, update: &HudShaderUniformUpdate<'_>) -> &mut Self {
+        let mut w = JsonWriter::new();
+        w.begin_object().field_str("op", "set_shader_uniforms");
+        update.write_fields(&mut w);
+        w.end_object();
         self.ops.push(w.finish_string());
         self
     }
