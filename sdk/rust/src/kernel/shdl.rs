@@ -209,13 +209,15 @@ impl ShdlWriter {
             }
             cmds.push(PathCommand::Close);
         }
-        self.vector_path(
-            hash_path_bytes(&[x, y, w, h, rad]),
-            FillRule::NonZero,
-            fill,
-            stroke,
-            &cmds,
-        )
+        let mut hash = hash_path_bytes(&[x, y, w, h, rad]);
+        let mut paint_buf = Vec::with_capacity(64);
+        encode_opt_paint(&mut paint_buf, fill);
+        encode_opt_stroke(&mut paint_buf, stroke);
+        for b in paint_buf {
+            hash ^= u64::from(b);
+            hash = hash.wrapping_mul(0x0100_0000_01B3);
+        }
+        self.vector_path(hash, FillRule::NonZero, fill, stroke, &cmds)
     }
     #[must_use]
     pub fn finish(&self) -> Vec<u8> {

@@ -288,3 +288,24 @@ fn hud_kernel_scene_patch_shdl_shfe_and_protocol_builders_work() {
     let op = BoardOp::update_element(9, r#"{"x":10}"#);
     assert!(op.contains(r#""kind":"update_element""#));
 }
+
+#[test]
+fn shdl_rounded_rect_salts_content_hash_with_paint() {
+    use crate::kernel::{KernelPaint, ShdlWriter};
+    let hash_for = |rgba: [u8; 4]| {
+        let mut w = ShdlWriter::new();
+        w.rounded_rect(
+            [0.0, 0.0, 40.0, 20.0],
+            6.0,
+            Some(&KernelPaint::Solid(rgba)),
+            None,
+        );
+        let bytes = w.finish();
+        // 12-byte SHDL header + 1-byte opcode (0x02) + 8-byte content_hash
+        u64::from_le_bytes(bytes[13..21].try_into().expect("hash bytes"))
+    };
+    let red = hash_for([255, 0, 0, 255]);
+    let blue = hash_for([0, 0, 255, 255]);
+    assert_ne!(red, blue);
+    assert_eq!(red, hash_for([255, 0, 0, 255]));
+}

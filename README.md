@@ -11,7 +11,9 @@ Canonical, Ed25519-signed plugin registry and GitHub Pages CDN for [Singularity]
 
 Singularity ships zero built-in plugins in production binaries; all official `singularity:plugin@2.0.0` plugins are built, signed, and distributed through this Vault.
 
-_No plugins published yet._
+| Plugin | ID | Version | Surfaces | Source |
+| :--- | :--- | :--- | :--- | :--- |
+| Calculator | `com.singularity.calculator` | `2.0.0` | HUD Panel + Canvas Element | [`plugins/calculator`](plugins/calculator) |
 
 ## Automated Deployment Pipeline
 
