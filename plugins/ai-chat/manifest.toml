@@ -1,0 +1,116 @@
+id = "com.singularity.ai-chat"
+name = "AI Chat"
+version = "2.0.0"
+description = "Bring-your-own-key AI chat assistant supporting major cloud & local LLM providers with autonomous Singularity board management."
+
+[api_version]
+major = 2
+minor = 0
+patch = 0
+
+[[capabilities]]
+capability = "hud_panel"
+max_panels = 1
+default_shortcut = "Alt+Shift+A"
+
+[[capabilities]]
+capability = "board_read"
+scope = "workspace"
+
+[[capabilities]]
+capability = "board_write"
+
+[[capabilities]]
+capability = "net_http"
+allowed_domains = [
+  "api.openai.com",
+  "api.anthropic.com",
+  "generativelanguage.googleapis.com",
+  "openrouter.ai",
+  "api.x.ai",
+  "api.deepseek.com",
+  "api.groq.com",
+  "api.mistral.ai",
+  "api.together.xyz",
+  "api.fireworks.ai",
+  "api.perplexity.ai",
+  "api.cerebras.ai",
+  "api.moonshot.ai",
+  "api.cohere.com",
+  "integrate.api.nvidia.com",
+  "models.github.ai",
+]
+
+[[capabilities]]
+capability = "net_local"
+loopback_ports = [11434, 1234, 8000, 8080, 4000, 3000, 1337, 5001, 8081]
+
+[[capabilities]]
+capability = "secrets_inject"
+bindings = [
+  { slot_id = "openai", domain = "api.openai.com", header_name = "Authorization", header_prefix = "Bearer " },
+  { slot_id = "anthropic", domain = "api.anthropic.com", header_name = "x-api-key", header_prefix = "" },
+  { slot_id = "gemini", domain = "generativelanguage.googleapis.com", header_name = "x-goog-api-key", header_prefix = "" },
+  { slot_id = "openrouter", domain = "openrouter.ai", header_name = "Authorization", header_prefix = "Bearer " },
+  { slot_id = "xai", domain = "api.x.ai", header_name = "Authorization", header_prefix = "Bearer " },
+  { slot_id = "deepseek", domain = "api.deepseek.com", header_name = "Authorization", header_prefix = "Bearer " },
+  { slot_id = "groq", domain = "api.groq.com", header_name = "Authorization", header_prefix = "Bearer " },
+  { slot_id = "mistral", domain = "api.mistral.ai", header_name = "Authorization", header_prefix = "Bearer " },
+  { slot_id = "together", domain = "api.together.xyz", header_name = "Authorization", header_prefix = "Bearer " },
+  { slot_id = "fireworks", domain = "api.fireworks.ai", header_name = "Authorization", header_prefix = "Bearer " },
+  { slot_id = "perplexity", domain = "api.perplexity.ai", header_name = "Authorization", header_prefix = "Bearer " },
+  { slot_id = "cerebras", domain = "api.cerebras.ai", header_name = "Authorization", header_prefix = "Bearer " },
+  { slot_id = "moonshot", domain = "api.moonshot.ai", header_name = "Authorization", header_prefix = "Bearer " },
+  { slot_id = "cohere", domain = "api.cohere.com", header_name = "Authorization", header_prefix = "Bearer " },
+  { slot_id = "nvidia", domain = "integrate.api.nvidia.com", header_name = "Authorization", header_prefix = "Bearer " },
+  { slot_id = "github", domain = "models.github.ai", header_name = "Authorization", header_prefix = "Bearer " },
+]
+
+[[capabilities]]
+capability = "storage_kv"
+quota_bytes = 4194304
+
+[[capabilities]]
+capability = "clipboard"
+read = false
+write = true
+
+[[capabilities]]
+capability = "blob_storage"
+quota_bytes = 67108864
+
+[[capabilities]]
+capability = "audio_output"
+
+[[hud_panels]]
+panel_id = "main"
+title = "AI Chat"
+ui_icon = "sparkles"
+default_shortcut = "Alt+Shift+A"
+default_size = [420.0, 620.0]
+min_size = [340.0, 440.0]
+max_size = [920.0, 1040.0]
+resizable = true
+default_expanded = false
+window_style = "standard"
+corner_radius = 14.0
+subscribe_keyboard = true
+intercept_shortcuts = ["clipboard"]
+default_anchor = "top_right"
+
+[[actions]]
+action_id = "ask-about-selection"
+label = "Ask AI about Selection"
+surfaces = ["context_menu", "command_palette"]
+target = "selection"
+ui_icon = "sparkles"
+
+[[actions]]
+action_id = "open-ai-chat"
+label = "Open AI Chat"
+surfaces = ["command_palette"]
+target = "any"
+ui_icon = "chat"
+
+[world_subscriptions]
+selection = true
