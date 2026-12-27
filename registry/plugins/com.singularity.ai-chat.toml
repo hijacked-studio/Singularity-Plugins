@@ -1,0 +1,26 @@
+id = "com.singularity.ai-chat"
+name = "AI Chat"
+tagline = "Bring-your-own-key AI chat assistant for 19 cloud & local LLM providers with autonomous board tools and media generation."
+description = "Apple-styled BYOK AI chat HUD panel supporting 16 cloud providers (OpenAI, Anthropic, Google Gemini, OpenRouter, xAI, DeepSeek, Groq, Mistral, Together, Fireworks, Perplexity, Cerebras, Moonshot, Cohere, NVIDIA NIM, GitHub Models) and 3 local loopback presets (Ollama, LM Studio, Custom Local) with OS-sealed blind secret injection, live model discovery, 12 autonomous board & media tools, inline AI image preview & audio playback, drag-to-board media, and KV-persisted threads."
+license = "MIT"
+trust_tier = "official"
+featured = true
+categories = ["ai", "hud_panels", "productivity"]
+tags = ["ai", "chat", "byok", "llm", "agents", "media", "board"]
+icon = "registry/icons/com.singularity.ai-chat.svg"
+repository = "https://github.com/hijacked-studio/Singularity-Plugins"
+homepage = "https://hijacked-studio.github.io/Singularity-Plugins/"
+
+[author]
+name = "Singularity"
+github = "hijacked-studio"
+
+[[releases]]
+version = "2.0.0"
+published_at_unix = 1798403827
+changelog = "Initial singularity:plugin@2.0.0 release with Apple-styled BYOK HUD panel, 16 cloud providers + 3 local presets, OS-sealed blind secret injection, live model discovery, 12 autonomous board & media tools, inline AI image preview & audio playback, drag-to-board media, live selection sync, and KV-persisted threads."
+source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
+source_commit = "ca2ad0f9dddce4d8a2f9f61b52bfdde928ac7a46"
+source_subdir = "plugins/ai-chat"
+build_kind = "rust_wasm"
+platforms = ["desktop", "web", "android"]
