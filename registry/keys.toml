@@ -1,0 +1,16 @@
+# Singularity Official Plugin Vault — Public Ed25519 Trust Root
+# Private keys are NEVER stored in git.
+# - primary private key: GitHub Actions Environment secret `VAULT_ED25519_PRIVATE_KEY` (`vault-publish`, `main` only)
+# - standby private key: strictly offline recovery key
+
+[[keys]]
+role = "primary"
+key_id = "30e0e067399e6d3b"
+public_key = "62cca5f1983b6bb66c6d3d7d77fa9d7ddc886a3442c91690ca09e44a966b9ff8"
+status = "active"
+
+[[keys]]
+role = "standby"
+key_id = "96d217f85d4d4ce3"
+public_key = "f7a9cb1efd26f04f83666c3461f4da648b1d4023824500758d7ff555bdc0fbc8"
+status = "standby"

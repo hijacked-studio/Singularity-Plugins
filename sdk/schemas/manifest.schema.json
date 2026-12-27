@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://singularity.app/schemas/plugin-manifest-2.0.0.schema.json",
+  "title": "Singularity Plugin Manifest (2.0.0)",
+  "type": "object",
+  "required": ["id", "name", "version", "api_version"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "name": { "type": "string", "minLength": 1 },
+    "version": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "script_entry": { "type": "string", "pattern": "\\.js$" },
+    "api_version": {
+      "type": "object",
+      "required": ["major", "minor", "patch"],
+      "properties": {
+        "major": { "type": "integer", "const": 2 },
+        "minor": { "type": "integer", "minimum": 0 },
+        "patch": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Capability" }
+    },
+    "elements": { "type": "array", "items": { "type": "object" } },
+    "hud_panels": { "type": "array", "items": { "$ref": "#/$defs/HudPanelDecl" } },
+    "canvas_tools": { "type": "array", "items": { "type": "object" } },
+    "importers": { "type": "array", "items": { "type": "object" } },
+    "exporters": { "type": "array", "items": { "type": "object" } },
+    "url_unfurlers": { "type": "array", "items": { "type": "object" } },
+    "mcp_tools": { "type": "array", "items": { "type": "object" } },
+    "actions": { "type": "array", "items": { "type": "object" } },
+    "world_subscriptions": { "type": "object" }
+  },
+  "$defs": {
+    "Capability": {
+      "oneOf": [
+        { "type": "object", "required": ["capability", "scope"], "properties": { "capability": { "const": "board_read" }, "scope": { "enum": ["selection", "current_board", "workspace"] } } },
+        { "type": "object", "required": ["capability"], "properties": { "capability": { "const": "board_write" } } },
+        { "type": "object", "required": ["capability", "max_panels"], "properties": { "capability": { "const": "hud_panel" }, "max_panels": { "type": "integer", "minimum": 1, "maximum": 16 }, "default_shortcut": { "type": "string", "maxLength": 64 } } },
+        { "type": "object", "required": ["capability", "tool_ids"], "properties": { "capability": { "const": "canvas_tool" }, "tool_ids": { "type": "array", "items": { "type": "string" } } } },
+        { "type": "object", "required": ["capability", "allowed_domains"], "properties": { "capability": { "const": "net_http" }, "allowed_domains": { "type": "array", "maxItems": 16, "items": { "type": "string" } } } },
+        { "type": "object", "required": ["capability", "loopback_ports"], "properties": { "capability": { "const": "net_local" }, "loopback_ports": { "type": "array", "maxItems": 16, "items": { "type": "integer", "minimum": 1, "maximum": 65535 } } } },
+        { "type": "object", "required": ["capability", "bindings"], "properties": { "capability": { "const": "secrets_inject" }, "bindings": { "type": "array", "maxItems": 32, "items": { "type": "object" } } } },
+        { "type": "object", "required": ["capability", "quota_bytes"], "properties": { "capability": { "const": "storage_kv" }, "quota_bytes": { "type": "integer", "minimum": 0, "maximum": 134217728 } } },
+        { "type": "object", "required": ["capability", "quota_bytes"], "properties": { "capability": { "const": "cloud_files" }, "quota_bytes": { "type": "integer", "minimum": 0, "maximum": 536870912 }, "allowed_extensions": { "type": "array", "maxItems": 16, "items": { "type": "string" } } } },
+        { "type": "object", "required": ["capability", "max_width", "max_height"], "properties": { "capability": { "const": "render_pixel_surface" }, "max_width": { "type": "integer", "minimum": 1, "maximum": 2048 }, "max_height": { "type": "integer", "minimum": 1, "maximum": 2048 } } },
+        { "type": "object", "required": ["capability", "max_fps"], "properties": { "capability": { "const": "render_wgsl_shader" }, "max_fps": { "type": "integer", "minimum": 1, "maximum": 60 } } },
+        { "type": "object", "required": ["capability", "tool_ids"], "properties": { "capability": { "const": "mcp_tools" }, "tool_ids": { "type": "array", "items": { "type": "string" } } } },
+        { "type": "object", "required": ["capability", "read", "write"], "properties": { "capability": { "const": "clipboard" }, "read": { "type": "boolean" }, "write": { "type": "boolean" } } },
+        { "type": "object", "required": ["capability", "allowed_extensions"], "properties": { "capability": { "const": "fs_user_picker" }, "allowed_extensions": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "type": "string" } } } },
+        { "type": "object", "required": ["capability", "quota_bytes"], "properties": { "capability": { "const": "blob_storage" }, "quota_bytes": { "type": "integer", "minimum": 1, "maximum": 67108864 } } },
+        { "type": "object", "required": ["capability"], "properties": { "capability": { "const": "audio_output" } } }
+      ]
+    },
+    "HudPanelDecl": {
+      "type": "object",
+      "required": ["panel_id", "title"],
+      "properties": {
+        "panel_id": { "type": "string" },
+        "title": { "type": "string", "minLength": 1 },
+        "subtitle": { "type": "string", "maxLength": 128 },
+        "icon_asset": { "type": "string" },
+        "default_shortcut": { "type": "string" },
+        "default_size": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2 },
+        "min_size": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2 },
+        "max_size": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2 },
+        "resizable": { "type": "boolean" },
+        "default_expanded": { "type": "boolean" },
+        "window_style": { "enum": ["standard", "compact", "frameless"] },
+        "transparent": { "type": "boolean" },
+        "pass_through_unhit": { "type": "boolean" },
+        "corner_radius": { "type": "number", "minimum": 0, "maximum": 64 },
+        "ui_icon": { "type": "string" },
+        "subscribe_keyboard": { "type": "boolean" },
+        "accept_os_files": { "type": "boolean" },
+        "fonts": { "type": "array", "maxItems": 4, "items": { "type": "string" } },
+        "intercept_shortcuts": { "type": "array", "maxItems": 8, "items": { "enum": ["undo", "find", "save", "clipboard"] } },
+        "accept_extensions": { "type": "array", "maxItems": 16, "items": { "type": "string" } },
+        "default_anchor": { "type": ["string", "object"] }
+      }
+    }
+  }
+}

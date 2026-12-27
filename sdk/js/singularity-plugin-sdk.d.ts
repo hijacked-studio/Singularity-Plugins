@@ -1,0 +1,640 @@
+export type Rect = [number, number, number, number];
+export type PluginIdValue = number | string;
+
+export declare const ThemeToken: {
+  readonly CanvasBg: 0;
+  readonly ElementBg: 1;
+  readonly ElementText: 2;
+  readonly UiAccent: 3;
+  readonly UiBorder: 4;
+  readonly UiIcon: 5;
+  readonly ElementHighlight: 6;
+  readonly Connector: 7;
+};
+export type ThemeToken = (typeof ThemeToken)[keyof typeof ThemeToken];
+
+export declare const BorderStyle: { readonly Solid: 0; readonly Dashed: 1; readonly Dotted: 2 };
+export type BorderStyle = (typeof BorderStyle)[keyof typeof BorderStyle];
+
+export declare const MaskKind: { readonly None: 0; readonly Rectangle: 1; readonly Circle: 2 };
+export type MaskKind = (typeof MaskKind)[keyof typeof MaskKind];
+
+export declare const TextAlign: { readonly Left: 0; readonly Center: 1; readonly Right: 2 };
+export type TextAlign = (typeof TextAlign)[keyof typeof TextAlign];
+
+export declare const CursorKind: {
+  readonly Default: 0;
+  readonly Pointer: 1;
+  readonly Text: 2;
+  readonly Grab: 3;
+  readonly Crosshair: 4;
+  readonly NotAllowed: 5;
+  readonly Grabbing: 6;
+  readonly Move: 7;
+  readonly ResizeHorizontal: 8;
+  readonly ResizeVertical: 9;
+  readonly ResizeNwSe: 10;
+  readonly ResizeNeSw: 11;
+  readonly ZoomIn: 12;
+  readonly ZoomOut: 13;
+  readonly None: 14;
+};
+export type CursorKind = (typeof CursorKind)[keyof typeof CursorKind];
+
+export declare const SurfaceKind: { readonly PixelSurface: 0; readonly WgslShader: 1 };
+export type SurfaceKind = (typeof SurfaceKind)[keyof typeof SurfaceKind];
+
+export declare const HitRegionFlags: { readonly Drag: 1; readonly Wheel: 2 };
+export declare const TextFlags: {
+  readonly VAlignTop: 1;
+  readonly VAlignBottom: 2;
+  readonly Italic: 4;
+  readonly Monospace: 8;
+  readonly NoWrap: 16;
+};
+export declare const SurfaceFlags: { readonly ExplicitRadius: 256 };
+export declare const LogLevel: { readonly Debug: 0; readonly Info: 1; readonly Warn: 2; readonly Error: 3 };
+export type LogLevel = (typeof LogLevel)[keyof typeof LogLevel];
+
+export declare function log(level: LogLevel, msg: unknown): void;
+
+export interface ColorSpec {
+  readonly tag: 0 | 1;
+  readonly v: readonly [number, number, number, number];
+}
+
+export declare function rgba(r: number, g: number, b: number, a?: number): ColorSpec;
+export declare function themeColor(tokenId: ThemeToken): ColorSpec;
+
+export declare class DisplayListBuilder {
+  imposter(rect: Rect, cornerRadius: number, borderWidth: number, borderStyle: BorderStyle, hasShadow: boolean, fill: ColorSpec, border: ColorSpec, lodMinPx?: number): this;
+  card(rect: Rect, cornerRadius: number, borderWidth: number, fill: ColorSpec, border: ColorSpec, hasShadow?: boolean, borderStyle?: BorderStyle, lodMinPx?: number): this;
+  shape(shapeId: number, rect: Rect, rotation: number, strokeWidth: number, fill: ColorSpec, stroke: ColorSpec, assetRef?: string | null, lodMinPx?: number): this;
+  text(rect: Rect, fontSize: number, align: TextAlign, weight: number, color: ColorSpec, value: string, lodMinPx?: number, flags?: number): this;
+  media(rect: Rect, assetRef: string, cornerRadius: number, maskKind?: MaskKind, opacity?: number, lodMinPx?: number): this;
+  stroke(points: readonly (readonly [number, number])[], width: number, color: ColorSpec, lodMinPx?: number): this;
+  surface(rect: Rect, kind: SurfaceKind, handle: PluginIdValue | bigint, lodMinPx?: number, radiusPx?: number): this;
+  hitRegion(regionId: number, rect: Rect, cursor?: CursorKind, hoverAlpha?: number, tooltip?: string, flags?: number): this;
+  finish(): Uint8Array;
+}
+
+export declare class PixelSurfaceFrame {
+  constructor(width: number, height: number, dirtyX?: number, dirtyY?: number, dirtyW?: number, dirtyH?: number, fullClear?: boolean);
+  setPixel(x: number, y: number, r: number, g: number, b: number, a?: number): void;
+  fillRect(x: number, y: number, w: number, h: number, r: number, g: number, b: number, a?: number): this;
+  encode(): Uint8Array;
+}
+export declare class SpsfEncoder extends PixelSurfaceFrame {}
+export declare class CanvasGradient {
+  addColorStop(offset: number, color: string | readonly [number, number, number, number?]): this;
+}
+export declare class HudCanvas2D {
+  width: number;
+  height: number;
+  fillStyle: string | readonly number[] | CanvasGradient;
+  strokeStyle: string | readonly number[] | CanvasGradient;
+  lineWidth: number;
+  lineCap: 'butt' | 'round' | 'square';
+  lineJoin: 'miter' | 'round' | 'bevel';
+  globalAlpha: number;
+  font: string;
+  textAlign: 'left' | 'center' | 'right';
+  constructor(width?: number, height?: number, opts?: { fontMetrics?: { mono_advance_at_14?: number } });
+  createLinearGradient(x0: number, y0: number, x1: number, y1: number): CanvasGradient;
+  createRadialGradient(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number): CanvasGradient;
+  createConicGradient(startAngle: number, x: number, y: number): CanvasGradient;
+  setLineDash(segments: readonly number[]): void;
+  getLineDash(): number[];
+  save(): void;
+  restore(): void;
+  translate(tx: number, ty: number): void;
+  rotate(rad: number): void;
+  scale(sx: number, sy?: number): void;
+  transform(a: number, b: number, c: number, d: number, e: number, f: number): void;
+  setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void;
+  resetTransform(): void;
+  clipRect(x: number, y: number, w: number, h: number, radius?: number): void;
+  clip(): void;
+  beginPath(): void;
+  closePath(): void;
+  moveTo(x: number, y: number): void;
+  lineTo(x: number, y: number): void;
+  quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): void;
+  bezierCurveTo(cp1x: number, cp1y: number, cp2x: number, cp2y: number, x: number, y: number): void;
+  arc(x: number, y: number, r: number, startAngle: number, endAngle: number): void;
+  rect(x: number, y: number, w: number, h: number): void;
+  roundRect(x: number, y: number, w: number, h: number, r: number): void;
+  fill(fillRule?: 'nonzero' | 'evenodd'): void;
+  stroke(): void;
+  fillRect(x: number, y: number, w: number, h: number): void;
+  strokeRect(x: number, y: number, w: number, h: number): void;
+  clearRect(x: number, y: number, w: number, h: number): void;
+  fillText(text: string, x: number, y: number, maxWidth?: number): void;
+  measureText(text: string): { width: number };
+  drawImage(texRef: Record<string, unknown>, dx: number, dy: number, dw: number, dh: number, sx?: number, sy?: number, sw?: number, sh?: number): void;
+  finish(): Uint8Array;
+}
+export interface WidgetOutput {
+  layer: KernelLayer;
+  floating: Array<Record<string, unknown>>;
+  shdl: Array<[number, Uint8Array]>;
+  host_requests: PluginHostRequest[];
+}
+export interface Signal<T> {
+  (): T;
+  set(next: T | ((prev: T) => T)): void;
+  subscribe(fn: (val: T) => void): () => void;
+}
+export declare const Fragment: unique symbol;
+export declare function h(tag: string | symbol | ((props: Record<string, unknown>) => unknown), props: Record<string, unknown> | null, ...children: unknown[]): KernelLayer | unknown[];
+export declare function createSignal<T>(initial: T): Signal<T>;
+export declare const UI: {
+  defaultTheme(themeColors?: Record<string, readonly number[]>): Record<string, readonly number[]>;
+  VirtualList(cfg: Record<string, unknown>): WidgetOutput;
+  DataTable(cfg: Record<string, unknown>): WidgetOutput;
+  SplitDock(cfg: Record<string, unknown>): WidgetOutput;
+  Combobox(cfg: Record<string, unknown>): WidgetOutput;
+  ContextMenu(cfg: Record<string, unknown>): WidgetOutput;
+  MenuBar(cfg: Record<string, unknown>): WidgetOutput;
+  RadialPieMenu(cfg: Record<string, unknown>): WidgetOutput;
+  CodeEditor(cfg: Record<string, unknown>): WidgetOutput;
+  NumberScrubber(cfg: Record<string, unknown>): WidgetOutput;
+  ColorWheel(cfg: Record<string, unknown>): WidgetOutput;
+  Modal(cfg: Record<string, unknown>): WidgetOutput;
+};
+export declare class ShdlEncoder extends ShdlBuilder {}
+export declare const Kernel: {
+  readonly Hud: typeof Hud;
+  readonly ScenePatch: typeof ScenePatch;
+  readonly ShdlBuilder: typeof ShdlBuilder;
+  readonly ShdlEncoder: typeof ShdlEncoder;
+  readonly SpsfEncoder: typeof SpsfEncoder;
+  readonly ShdlTextFlags: typeof ShdlTextFlags;
+  readonly CursorKind: typeof CursorKind;
+  readonly encodeShfeFrame: typeof encodeShfeFrame;
+  readonly HostReq: typeof HostReq;
+};
+
+export interface PluginFallbackSummary {
+  title: string;
+  subtitle?: string;
+  searchable_text?: string;
+  accent_color?: { readonly r: number; readonly g: number; readonly b: number; readonly a: number } | null;
+  preview_blob_ref?: string | null;
+}
+
+export interface PluginShaderSpec {
+  wgsl_source: string;
+  target_fps?: number;
+  params?: [number, number, number, number, number, number, number, number];
+  cache_key?: number;
+}
+
+export type PluginUiIcon =
+  | 'sparkles'
+  | 'chat'
+  | 'notes'
+  | 'calculator'
+  | 'plus'
+  | 'folder'
+  | 'folder_open'
+  | 'file_text'
+  | 'search'
+  | 'refresh'
+  | 'sync'
+  | 'cloud_off'
+  | 'settings'
+  | 'key'
+  | 'send'
+  | 'stop'
+  | 'copy'
+  | 'trash'
+  | 'edit'
+  | 'pin'
+  | 'mind_map'
+  | 'calendar'
+  | 'sidebar'
+  | 'chevron_right'
+  | 'chevron_down'
+  | 'alert'
+  | 'check'
+  | 'link'
+  | 'close'
+  | 'chart'
+  | 'tool'
+  | 'reset'
+  | 'reverse'
+  | 'sort'
+  | 'filter'
+  | 'eye'
+  | 'eye_off'
+  | 'unlock'
+  | 'save'
+  | 'upload'
+  | 'download'
+  | 'external_link'
+  | 'palette'
+  | 'eye_drop'
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'volume'
+  | 'shapes'
+  | 'frame'
+  | 'checklist'
+  | 'table'
+  | 'kanban'
+  | 'grid'
+  | 'layers'
+  | 'group'
+  | 'text'
+  | 'cut'
+  | 'paste'
+  | 'arrow_left'
+  | 'arrow_up'
+  | 'model3d'
+  | 'user'
+  | 'home'
+  | 'plugins'
+  | 'vault';
+
+export type BadgeTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
+export type BannerTone = 'info' | 'success' | 'warning' | 'danger';
+export type UiTextAlign = 'left' | 'center' | 'right';
+
+export interface PluginViewportSummary {
+  x: number;
+  y: number;
+  zoom: number;
+  width: number;
+  height: number;
+}
+
+export interface PluginExportConnector {
+  connector_id: PluginIdValue;
+  from_element_id: PluginIdValue | null;
+  to_element_id: PluginIdValue | null;
+  label: string;
+}
+
+export interface BoardSelectionSummary {
+  element_id: PluginIdValue;
+  kind: string;
+  text: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rotation_deg?: number;
+  layer_id?: PluginIdValue;
+  parent_id?: PluginIdValue;
+  is_locked?: boolean;
+  is_own_element?: boolean;
+  title?: string;
+  color?: string;
+  url?: string;
+  shape_kind?: string;
+  font_size?: number;
+  plugin_id?: string;
+  element_type?: string;
+  ports?: Array<{ name: string; direction: string; value_kind: string; label: string }>;
+  plugin_state?: Record<string, unknown>;
+}
+
+export interface WorkspaceBoardSummary {
+  project_id: string;
+  project_name: string;
+  board_id: string;
+  board_title: string;
+  is_active: boolean;
+  element_count: number;
+  items?: BoardSelectionSummary[];
+}
+
+export type KernelLayer = {
+  id: number;
+  kind: Record<string, unknown>;
+  style?: Record<string, unknown>;
+  children?: KernelLayer[];
+};
+export interface HudSceneInputConfig {
+  wants_keyboard?: boolean;
+  intercept_shortcuts?: Array<'undo' | 'find' | 'save' | 'clipboard'>;
+  accept_os_files?: boolean;
+  accept_extensions?: string[];
+}
+export interface UiModifiers { shift?: boolean; ctrl?: boolean; alt?: boolean; meta?: boolean; }
+export type PointerKind = 'mouse' | 'touch' | 'pen';
+export type PointerButton = 'none' | 'primary' | 'secondary' | 'middle' | 'back' | 'forward';
+export interface HudPointerEvent {
+  surface_id: number;
+  region_id: number;
+  pointer_id: number;
+  pointer_kind?: PointerKind;
+  button?: PointerButton;
+  buttons_mask?: number;
+  click_count?: number;
+  local_pos: [number, number];
+  panel_pos: [number, number];
+  modifiers?: UiModifiers;
+  pressure?: number;
+  tilt?: [number, number];
+  motion_samples?: Array<[number, number, number]>;
+}
+export interface HudWheelEvent {
+  surface_id: number;
+  region_id: number;
+  local_pos: [number, number];
+  delta_px: [number, number];
+  pinch_zoom?: number;
+  rotation_deg?: number;
+  modifiers?: UiModifiers;
+}
+export interface HudKeyEvent {
+  code: string;
+  key: string;
+  text?: string;
+  repeat?: boolean;
+  modifiers?: UiModifiers;
+}
+export type ClipboardAction =
+  | { action: 'copy' }
+  | { action: 'cut' }
+  | { action: 'paste'; text: string };
+export interface HudImeState {
+  active: boolean;
+  cursor_rect?: Rect;
+  purpose?: 'normal' | 'code' | 'number' | 'password' | 'search';
+  surrounding_text?: string;
+  selection_utf8?: [number, number];
+}
+export interface HudScene {
+  panel_id: string;
+  title: string;
+  pill_badge?: string;
+  input?: HudSceneInputConfig;
+  root: KernelLayer;
+}
+export type ScenePatchOp = Record<string, unknown>;
+export interface HudScenePatch { panel_id: string; ops: ScenePatchOp[]; }
+
+export type PluginBoardOp =
+  | { kind: 'create_mindmap_tree'; root_title: string; branches: Array<{ title: string; children?: string[] }> }
+  | { kind: 'create_sticky_note'; text: string; offset_x?: number; offset_y?: number; world_coords?: boolean; surface?: Record<string, unknown>; text_style?: Record<string, unknown> }
+  | { kind: 'create_markdown_note_card'; title: string; markdown: string; vault_path?: string; offset_x?: number; offset_y?: number; x?: number; y?: number }
+  | { kind: 'create_plugin_element'; plugin_id: string; element_type: string; x?: number; y?: number; world_coords?: boolean; w: number; h: number; state: Record<string, unknown>; fallback: PluginFallbackSummary; caps?: Record<string, unknown> }
+  | { kind: 'create_url_card'; url: string; title: string; description?: string; x?: number; y?: number; world_coords?: boolean; w?: number; h?: number }
+  | { kind: 'create_text_card'; content: string; x?: number; y?: number; world_coords?: boolean; w: number; h: number; font_size?: number; surface?: Record<string, unknown>; text_style?: Record<string, unknown> }
+  | { kind: 'create_shape_card'; shape_kind: string; content: string; x?: number; y?: number; world_coords?: boolean; w: number; h: number; surface?: Record<string, unknown>; text_style?: Record<string, unknown> }
+  | { kind: 'create_element'; element_kind: string; x?: number; y?: number; world_coords?: boolean; w: number; h: number; content?: string; title?: string; subtitle?: string; color?: string; asset_ref?: string; items?: Array<{ content: string; completed?: boolean }>; columns?: string[]; rows?: string[][]; points?: Array<[number, number]>; stroke_width?: number; surface?: Record<string, unknown>; text_style?: Record<string, unknown> }
+  | { kind: 'update_element'; element_id: PluginIdValue; x?: number; y?: number; w?: number; h?: number; rotation_deg?: number; content?: string; title?: string; subtitle?: string; color?: string; url?: string; shape_kind?: string; items?: Array<{ content: string; completed?: boolean }>; columns?: string[]; rows?: string[][]; locked?: boolean; layer_id?: PluginIdValue; parent_id?: PluginIdValue | null; surface?: Record<string, unknown>; text_style?: Record<string, unknown>; plugin_state?: Record<string, unknown>; plugin_fallback?: PluginFallbackSummary; plugin_blob_refs?: string[] }
+  | { kind: 'delete_elements'; element_ids: PluginIdValue[] }
+  | { kind: 'set_selection'; element_ids: PluginIdValue[] }
+  | { kind: 'connect_created'; from_index: number; to_index: number; label?: string; color?: string; line_style?: string; arrow_end?: string }
+  | { kind: 'connect_elements'; from_element_id: PluginIdValue; to_element_id: PluginIdValue; from_side?: string; to_side?: string; from_port?: string; to_port?: string; label?: string; color?: string; line_style?: string; arrow_end?: string }
+  | { kind: 'update_connector'; connector_id: PluginIdValue; from_element_id?: PluginIdValue; to_element_id?: PluginIdValue; label?: string | null }
+  | { kind: 'delete_connector'; connector_id: PluginIdValue }
+  | { kind: 'manage_layer'; op: Record<string, unknown> };
+
+export type PluginHostRequest =
+  | { op: 'read_selection'; req_id: number }
+  | { op: 'read_board'; req_id: number }
+  | { op: 'read_workspace'; req_id: number; query?: string; board_id?: string }
+  | { op: 'commit_board_ops'; req_id: number; undo_label: string; ops: PluginBoardOp[] }
+  | { op: 'kv_get'; req_id: number; key: string }
+  | { op: 'kv_set'; req_id?: number; key: string; value: string; value_base64?: string }
+  | { op: 'kv_delete'; req_id?: number; key: string }
+  | { op: 'kv_list'; req_id: number; prefix?: string }
+  | { op: 'http_stream_start'; stream_id: number; method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD'; url: string; headers: Array<[string, string]>; secret_slot?: string | null; body: string; body_base64?: string; binary_response?: boolean }
+  | { op: 'http_stream_cancel'; stream_id: number }
+  | { op: 'blob_store'; req_id: number; bytes_base64: string; mime_type: string }
+  | { op: 'blob_read'; req_id: number; blob_ref: string }
+  | { op: 'schedule_timer'; timer_id: number; delay_ms: number; repeat?: boolean }
+  | { op: 'cancel_timer'; timer_id: number }
+  | { op: 'send_plugin_message'; target_plugin_id: string; channel: string; payload: unknown }
+  | { op: 'open_plugin_settings'; section: 'general' | 'permissions' | 'secrets' }
+  | { op: 'focus_element'; element_id: PluginIdValue }
+  | { op: 'clipboard_read'; req_id: number }
+  | { op: 'clipboard_write'; req_id: number; text: string }
+  | { op: 'fs_pick_read_file'; req_id: number; title?: string; extensions?: string[]; binary?: boolean; multiple?: boolean }
+  | { op: 'fs_pick_save_file'; req_id: number; suggested_name?: string; content: string; content_base64?: string }
+  | { op: 'request_repaint_after'; panel_id?: string; delay_ms: number }
+  | { op: 'subscribe_frame_tick'; panel_id?: string; max_fps: number }
+  | { op: 'play_audio'; voice_id: number; source: Record<string, unknown>; gain?: number; pan?: number; pitch?: number; looped?: boolean }
+  | { op: 'set_audio_params'; voice_id: number; gain?: number; pan?: number; pitch?: number }
+  | { op: 'stop_audio'; voice_id?: number }
+  | { op: 'cloud_files_list'; req_id: number; path: string }
+  | { op: 'cloud_files_read'; req_id: number; path: string }
+  | { op: 'cloud_files_write'; req_id: number; path: string; content: string; content_base64?: string; expected_etag?: string }
+  | { op: 'cloud_files_mkdir'; req_id: number; path: string }
+  | { op: 'cloud_files_rename'; req_id: number; from_path: string; to_path: string }
+  | { op: 'cloud_files_trash'; req_id: number; path: string }
+  | { op: 'cloud_files_resolve_conflict'; req_id: number; path: string; choice: 'keep_local' | 'keep_remote' }
+  | { op: 'cloud_files_sync_now'; req_id: number }
+  | { op: 'show_notice'; message: string; tone?: 'info' | 'success' | 'warning' | 'danger' }
+  | { op: 'open_panel'; panel_id: string }
+  | { op: 'close_panel'; panel_id?: string }
+  | ({ op: 'set_ime_state'; panel_id?: string } & HudImeState)
+  | { op: 'start_hud_drag'; panel_id?: string; payload: string; label: string; ghost_floating_layer_id?: number; allow_board_drop?: boolean }
+  | { op: 'cancel_hud_drag' }
+  | { op: 'set_text_selection'; panel_id?: string; layer_id: number; start: number; end: number };
+
+export type PluginElementInputEvent =
+  | { type: 'click'; region_id: number; local_x: number; local_y: number; click_count: number }
+  | { type: 'pointer_down'; region_id: number; local_x: number; local_y: number; button: number }
+  | { type: 'pointer_move'; region_id: number; local_x: number; local_y: number }
+  | { type: 'pointer_up'; region_id: number; local_x: number; local_y: number; button: number }
+  | { type: 'wheel'; region_id: number; local_x: number; local_y: number; delta_x: number; delta_y: number }
+  | { type: 'key_down'; key: string; shift: boolean; ctrl: boolean; alt: boolean }
+  | { type: 'ime_commit'; text: string }
+  | { type: 'resized'; width: number; height: number }
+  | { type: 'connector_attached'; connector_id: PluginIdValue; peer_element_id: PluginIdValue }
+  | { type: 'connector_detached'; connector_id: PluginIdValue; peer_element_id: PluginIdValue }
+  | { type: 'host_reply'; reply: PluginPanelInputEvent };
+
+export type PluginPanelInputEvent =
+  | {
+      type: 'mount';
+      has_secret_slots: Record<string, boolean>;
+      today_iso?: string;
+      plugin_id?: string;
+      theme_preset?: string;
+      is_dark?: boolean;
+      board_id?: string;
+      board_title?: string;
+      panel_size?: [number, number];
+      initial_selection?: BoardSelectionSummary[];
+    }
+  | { type: 'resized'; width: number; height: number }
+  | { type: 'theme_changed'; preset_id: string; is_dark: boolean }
+  | { type: 'board_switched'; board_id: string; board_title: string }
+  | {
+      type: 'action_invoked';
+      action_id: string;
+      target_element_id?: PluginIdValue;
+      selected_elements?: BoardSelectionSummary[];
+    }
+  | { type: 'secrets_updated'; has_secret_slots: Record<string, boolean> }
+  | { type: 'header_action_clicked'; action_id: number }
+  | { type: 'viewport_scrolled'; layer_id: number; offset: [number, number]; viewport_size: [number, number] }
+  | { type: 'camera_changed'; layer_id: number; offset: [number, number]; zoom: number }
+  | { type: 'frame_tick'; now_ms: number; dt_ms: number }
+  | { type: 'selection_snapshot'; req_id: number; items: BoardSelectionSummary[] }
+  | {
+      type: 'board_snapshot';
+      req_id: number;
+      board_id: string;
+      board_title: string;
+      items: BoardSelectionSummary[];
+      connectors?: PluginExportConnector[];
+      layers?: PluginLayerSummary[];
+      viewport?: PluginViewportSummary;
+    }
+  | {
+      type: 'workspace_snapshot';
+      req_id: number;
+      active_board_id: string;
+      boards: WorkspaceBoardSummary[];
+      error?: string | null;
+    }
+  | { type: 'timer_fired'; timer_id: number; now_ms: number }
+  | { type: 'batch'; events: PluginPanelInputEvent[] }
+  | ({ type: 'pointer_down' | 'pointer_move' | 'pointer_up' | 'pointer_cancel' | 'pointer_enter' | 'pointer_leave' } & HudPointerEvent)
+  | ({ type: 'wheel' } & HudWheelEvent)
+  | ({ type: 'key_down' | 'key_up' } & HudKeyEvent)
+  | ({ type: 'clipboard_action' } & ClipboardAction)
+  | { type: 'ime_preedit'; text: string; cursor_utf8?: [number, number] }
+  | { type: 'ime_commit'; text: string }
+  | { type: 'ime_disabled' }
+  | { type: 'raw_text_changed'; layer_id: number; value: string; selection_utf8: [number, number] }
+  | { type: 'raw_text_submit'; layer_id: number; value: string }
+  | { type: 'raw_text_key_intercepted'; layer_id: number; key: HudKeyEvent }
+  | { type: 'hud_drag_over' | 'hud_dropped'; surface_id: number; region_id: number; local_pos: [number, number]; payload: string; label: string }
+  | { type: 'dropped_on_canvas'; payload: string; world_x: number; world_y: number }
+  | { type: 'file_drag_hovered'; pos: [number, number]; count: number }
+  | { type: 'files_dropped'; pos: [number, number]; files: Array<{ file_name: string; content?: string; content_base64?: string }> }
+  | Record<string, unknown>;
+
+export interface PluginLayerSummary {
+  layer_id: PluginIdValue;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+  active: boolean;
+}
+
+export type PluginHostLifecycleEvent =
+  | { type: 'board_switched'; board_id: string; board_title: string }
+  | { type: 'theme_changed'; preset_id: string; is_dark: boolean }
+  | { type: 'viewport_changed'; x: number; y: number; zoom: number; width: number; height: number }
+  | { type: 'layers_changed'; layers: PluginLayerSummary[] }
+  | { type: 'plugin_message'; from_plugin_id: string; channel: string; payload: unknown }
+  | { type: 'host_reply'; reply: PluginPanelInputEvent };
+
+export interface PluginStateMigrationResult {
+  state: Record<string, unknown>;
+  fallback?: PluginFallbackSummary;
+}
+
+export interface PluginElementEventResult {
+  handled: boolean;
+  undo_label?: string;
+  new_state?: Record<string, unknown>;
+  new_fallback?: PluginFallbackSummary;
+  port_outputs?: Array<{ port: string; value: unknown }>;
+  dirty_surfaces?: PluginIdValue[];
+  new_blob_refs?: string[];
+  open_panel_id?: string;
+  host_requests?: PluginHostRequest[];
+}
+
+export interface PluginPanelOutcome {
+  hud_scene?: HudScene;
+  scene_patch?: HudScenePatch;
+  host_requests?: PluginHostRequest[];
+}
+
+export interface PluginActionOutcome {
+  handled: boolean;
+  undo_label?: string;
+  ops?: PluginBoardOp[];
+  open_panel_id?: string;
+  focus_element_id?: PluginIdValue;
+  notice?: string;
+  host_requests?: PluginHostRequest[];
+}
+
+export interface PluginToolOutcome {
+  handled: boolean;
+  clear_preview?: boolean;
+  preview?: Array<Record<string, unknown>>;
+  cursor?: 'Default' | 'Pointer' | 'Text' | 'Grab' | 'Crosshair' | 'NotAllowed';
+  deactivate_tool?: boolean;
+  commit?: { undo_label: string; ops: PluginBoardOp[] };
+  notice?: string;
+  host_requests?: PluginHostRequest[];
+}
+
+export interface PluginImportOutcome {
+  handled: boolean;
+  undo_label?: string;
+  ops?: PluginBoardOp[];
+  error?: string;
+  notice?: string;
+}
+
+export interface PluginWorldEventOutcome {
+  handled: boolean;
+  undo_label?: string;
+  ops?: PluginBoardOp[];
+  host_requests?: PluginHostRequest[];
+}
+
+export declare const ShdlTextFlags: {
+  readonly Italic: 1;
+  readonly Monospace: 2;
+  readonly Underline: 4;
+  readonly Strikethrough: 8;
+};
+export declare const Hud: Record<string, (...args: any[]) => KernelLayer | HudScene>;
+export declare const ScenePatch: Record<string, (...args: any[]) => HudScenePatch | ScenePatchOp>;
+export declare class ShdlBuilder {
+  clippedMesh(clipRect: Rect, texture: Record<string, unknown>, vertices: readonly Record<string, unknown>[], indices: readonly number[]): this;
+  vectorPath(spec: Record<string, unknown>): this;
+  batchQuads(texture: Record<string, unknown>, quads: readonly Record<string, unknown>[]): this;
+  batchLines(lines: readonly Record<string, unknown>[]): this;
+  shapedTextRun(spec: Record<string, unknown>): this;
+  pushTransform(matrix: readonly [number, number, number, number, number, number]): this;
+  popTransform(): this;
+  pushClipRect(rect: Rect): this;
+  pushClipRounded(rect: Rect, radius: number): this;
+  popClip(): this;
+  finish(): Uint8Array;
+}
+export declare function encodeShfeFrame(outcomeJson: PluginPanelOutcome, surfaces?: readonly (readonly [number, Uint8Array])[], spsfSurfaces?: readonly (readonly [number, Uint8Array])[]): Uint8Array;
+export declare const HostReq: Record<string, (...args: any[]) => PluginHostRequest>;
+export declare const BoardOp: Record<string, (...args: any[]) => PluginBoardOp>;
+
+export interface SingularityPluginHandlers {
+  renderElement?(elementId: PluginIdValue, state: Record<string, unknown>, width: number, height: number): Uint8Array;
+  onElementEvent?(elementId: PluginIdValue, state: Record<string, unknown>, event: PluginElementInputEvent): PluginElementEventResult;
+  onPanelEvent?(panelId: string, event: PluginPanelInputEvent): PluginPanelOutcome | Uint8Array;
+  onHudDrawListRender?(panelId: string, surfaceId: number, width: number, height: number, scale: number): Uint8Array;
+  onHudSurfaceRender?(panelId: string, surfaceId: number, maxW: number, maxH: number): Uint8Array;
+  onPortInput?(elementId: PluginIdValue, state: Record<string, unknown>, payload: Record<string, unknown>): PluginElementEventResult;
+  onToolEvent?(toolId: string, event: Record<string, unknown>): PluginToolOutcome;
+  onImportFile?(request: Record<string, unknown>): PluginImportOutcome;
+  onExportBoard?(request: Record<string, unknown>): Record<string, unknown>;
+  onUnfurlUrl?(request: Record<string, unknown>): Record<string, unknown>;
+  onMcpToolCall?(request: Record<string, unknown>): Record<string, unknown>;
+  onActionTriggered?(request: Record<string, unknown>): PluginActionOutcome;
+  onElementChanged?(event: Record<string, unknown>): PluginWorldEventOutcome;
+  onSelectionChanged?(event: Record<string, unknown>): PluginWorldEventOutcome;
+  onConnectorChanged?(event: Record<string, unknown>): PluginWorldEventOutcome;
+  onHostEvent?(event: PluginHostLifecycleEvent): PluginWorldEventOutcome;
+  onStateMigrate?(elementId: PluginIdValue, fromVersion: number, toVersion: number, state: Record<string, unknown>): PluginStateMigrationResult;
+  renderPixelSurface?(elementId: PluginIdValue, handle: PluginIdValue, state: Record<string, unknown>, maxW: number, maxH: number): Uint8Array;
+  shaderSpec?(elementId: PluginIdValue, handle: PluginIdValue, state: Record<string, unknown>): PluginShaderSpec;
+}
+
+export declare function definePlugin(handlers: SingularityPluginHandlers): SingularityPluginHandlers;

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://singularity.app/schemas/hud-scene-2.0.0.schema.json",
+  "title": "Singularity PluginPanelOutcome & HudScene (2.0.0)",
+  "type": "object",
+  "properties": {
+    "hud_scene": { "$ref": "#/$defs/HudScene" },
+    "scene_patch": { "$ref": "#/$defs/HudScenePatch" },
+    "host_requests": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/HostRequest" } }
+  },
+  "$defs": {
+    "HudScene": {
+      "type": "object",
+      "required": ["panel_id", "title", "root"],
+      "properties": {
+        "panel_id": { "type": "string" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "pill_badge": { "type": "string", "maxLength": 24 },
+        "pill_badge_tone": { "enum": ["neutral", "accent", "success", "warning", "danger"] },
+        "window_style": { "type": "object" },
+        "header_actions": { "type": "array", "maxItems": 3, "items": { "type": "object" } },
+        "floating_layers": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/FloatingLayer" } },
+        "input": { "type": "object" },
+        "root": { "$ref": "#/$defs/KernelLayer" }
+      }
+    },
+    "FloatingLayer": {
+      "type": "object",
+      "required": ["layer_id", "anchor", "width", "height", "root"],
+      "properties": {
+        "layer_id": { "type": "integer", "minimum": 1 },
+        "anchor": { "type": "object" },
+        "placement": { "enum": ["bottom_start", "bottom", "top", "left", "right", "center_overlap"] },
+        "offset": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "width": { "type": "number", "minimum": 16, "maximum": 3840 },
+        "height": { "type": "number", "minimum": 16, "maximum": 2160 },
+        "auto_flip": { "type": "boolean" },
+        "transparent": { "type": "boolean" },
+        "backdrop": { "type": "object" },
+        "focus_policy": { "enum": ["passive", "preserve_owner_focus", "trap_focus"] },
+        "root": { "$ref": "#/$defs/KernelLayer" }
+      }
+    },
+    "KernelLayer": {
+      "type": "object",
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 0 },
+        "kind": {
+          "oneOf": [
+            { "type": "object", "required": ["type"], "properties": { "type": { "const": "flex_box" }, "direction": { "enum": ["row", "column", "wrap", "grid"] } } },
+            { "type": "object", "required": ["type"], "properties": { "type": { "const": "stack_box" } } },
+            { "type": "object", "required": ["type"], "properties": { "type": { "const": "scroll_viewport" }, "vertical": { "type": "boolean" }, "horizontal": { "type": "boolean" }, "scroll_sync_group_x": { "type": "integer" }, "scroll_sync_group_y": { "type": "integer" } } },
+            { "type": "object", "required": ["type"], "properties": { "type": { "const": "camera_viewport" }, "zoom": { "type": "number", "exclusiveMinimum": 0 } } },
+            { "type": "object", "required": ["type", "surface_id", "payload"], "properties": { "type": { "const": "draw_surface" }, "surface_id": { "type": "integer" }, "payload": { "type": "object" }, "hit_regions": { "type": "array", "maxItems": 512, "items": { "$ref": "#/$defs/HitRegion" } } } },
+            { "type": "object", "required": ["type"], "properties": { "type": { "const": "raw_text_field" }, "value": { "type": "string", "maxLength": 65536 } } }
+          ]
+        },
+        "style": { "type": "object" },
+        "children": { "type": "array", "items": { "$ref": "#/$defs/KernelLayer" } }
+      }
+    },
+    "HitRegion": {
+      "type": "object",
+      "required": ["region_id", "shape"],
+      "properties": {
+        "region_id": { "type": "integer" },
+        "shape": {
+          "type": "object",
+          "required": ["kind"],
+          "properties": {
+            "kind": { "enum": ["rect", "rounded_rect", "circle", "polygon", "polyline", "cubic_bezier"] }
+          }
+        },
+        "role": { "type": "object" },
+        "cursor": { "enum": ["Default", "Pointer", "Text", "Grab", "Crosshair", "NotAllowed", "Grabbing", "Move", "ResizeHorizontal", "ResizeVertical", "ResizeNwSe", "ResizeNeSw", "ZoomIn", "ZoomOut", "None", "default", "pointer", "text", "grab", "crosshair", "not_allowed", "grabbing", "move", "resize_horizontal", "resize_vertical", "resize_nw_se", "resize_ne_sw", "zoom_in", "zoom_out", "none"] },
+        "semantics": { "type": "object" }
+      }
+    },
+    "HudScenePatch": {
+      "type": "object",
+      "required": ["panel_id", "ops"],
+      "properties": {
+        "panel_id": { "type": "string" },
+        "ops": {
+          "type": "array",
+          "maxItems": 512,
+          "items": {
+            "type": "object",
+            "required": ["op"],
+            "properties": {
+              "op": { "enum": ["set_title", "set_pill_badge", "set_window_style", "set_header_actions", "replace_layer", "insert_layer", "remove_layer", "set_layer_transform", "set_layer_style", "set_hit_regions", "set_viewport_scroll", "set_viewport_camera", "upsert_floating_layer", "remove_floating_layer", "invalidate_draw_surface", "set_shader_uniforms", "set_text_selection", "set_raw_text_value"] }
+            }
+          }
+        }
+      }
+    },
+    "HostRequest": {
+      "type": "object",
+      "required": ["op"],
+      "properties": {
+        "op": { "enum": ["read_selection", "read_board", "read_workspace", "commit_board_ops", "kv_get", "kv_set", "kv_delete", "kv_list", "http_stream_start", "http_stream_cancel", "focus_element", "open_plugin_settings", "cloud_files_list", "cloud_files_read", "cloud_files_write", "cloud_files_mkdir", "cloud_files_rename", "cloud_files_trash", "cloud_files_resolve_conflict", "cloud_files_sync_now", "clipboard_read", "clipboard_write", "fs_pick_read_file", "fs_pick_save_file", "blob_store", "blob_read", "schedule_timer", "cancel_timer", "send_plugin_message", "show_notice", "open_panel", "close_panel", "resize_panel", "position_panel", "start_window_drag", "start_window_resize", "measure_text_batch", "pick_color", "request_repaint_after", "subscribe_frame_tick", "play_audio", "set_audio_params", "stop_audio", "invalidate_hud_surface", "register_hud_shader", "unregister_hud_shader", "set_shader_uniforms", "set_ime_state", "start_hud_drag", "cancel_hud_drag", "set_text_selection"] }
+      }
+    }
+  }
+}
