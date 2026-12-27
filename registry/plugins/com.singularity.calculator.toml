@@ -1,0 +1,26 @@
+id = "com.singularity.calculator"
+name = "Calculator"
+tagline = "Scientific calculator HUD & reactive canvas card with live preview and history tape."
+description = "Standard and Scientific calculator HUD panel with live expression preview, scrollable history tape, memory registers (MC/MR/M+/M-/ANS), clipboard copy/paste, sticky-note pinning, theme-synced colors, and interactive Flyweight canvas cards with reactive numeric output ports."
+license = "MIT"
+trust_tier = "official"
+featured = true
+categories = ["productivity", "hud_panels", "canvas_elements"]
+tags = ["calculator", "math", "scientific", "hud", "canvas"]
+icon = "registry/icons/com.singularity.calculator.svg"
+repository = "https://github.com/hijacked-studio/Singularity-Plugins"
+homepage = "https://hijacked-studio.github.io/Singularity-Plugins/"
+
+[author]
+name = "Singularity"
+github = "hijacked-studio"
+
+[[releases]]
+version = "2.0.0"
+published_at_unix = 1798371667
+changelog = "Initial singularity:plugin@2.0.0 release with Standard/Scientific HUD keypad, live expression preview, history tape, memory registers, clipboard support, theme-synced colors, and interactive canvas cards."
+source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
+source_commit = "568ad7ef8a6848454e4931340d0eded0de3bfa49"
+source_subdir = "plugins/calculator"
+build_kind = "rust_wasm"
+platforms = ["desktop", "web", "android"]
