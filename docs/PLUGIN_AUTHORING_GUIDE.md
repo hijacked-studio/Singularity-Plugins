@@ -195,7 +195,11 @@ A plugin exports `memory`, `singularity_abi_version`, `singularity_alloc`, and `
 ## 4. Floating HUD Panels — UI Kernel v2.0
 
 ### Window Geometry, Chrome & `FloatingLayer`
+- **Outer vs. inner panel size contract**:
+  - `manifest.toml` `default_size` / `min_size` / `max_size` and `HostRequest::resize_panel(panel_id?, width?, height?)` operate on the **outer panel window size** (pass `null`/`None` for an axis to preserve the user's current outer dimension).
+  - `mount.panel_size` and `resized { width, height }` always report the **inner usable content viewport size** (exact `content_rect` available to `scene.root`, excluding `Standard`/`Compact` frame padding, native header bar, subtitle row, divider, and any error/quarantine banner; identical to outer size on `Frameless`; origin `(0, 0)` matches `panel_pos`).
 - **Size bounds**: `standard`/`compact`: `120..=3840 × 56..=2160` pt. `frameless`: `64..=3840 × 32..=2160` pt. Always clamped inside `94%` of safe viewport rect minus Android soft-keyboard inset.
+- **Header actions & minimized badge**: `header_actions` (`maxItems: 3`) render left-to-right in declaration order `[0, 1, 2]` next to Minimize & Close. `pill_badge` / `pill_badge_tone` render on the minimized floating pill.
 - **Non-blocking `frameless`**: When `pass_through_unhit = true`, pixels outside non-`pass_through` hit regions pass straight through to Singularity's board canvas. A host-owned hover micro-pill always provides drag/minimize/close access.
 - **Coexistence with Settings**: Non-modal top-right overlays (Settings, Theme Studio) coexist with plugin panels via per-layer occlusion — clicking inside a visible plugin window focuses it normally; clicking Settings raises Settings and unfocuses the plugin. Host blocking modals suppress all plugin input and `FloatingLayer`s.
 - **Initial `default_anchor`**: On first open (when no user-saved position exists), all 9 `UiPanelAnchor` variants (`top_left`, `top_center`, `top_right`, `bottom_left`, `bottom_center`, `bottom_right`, `center`, `offset`, `beside_panel`) place the panel inside the safe viewport and populate `mount.panel_pos` on frame 0 without consuming the geometry rate-limit budget. Saved user positions always take priority.
@@ -240,7 +244,8 @@ A plugin exports `memory`, `singularity_abi_version`, `singularity_alloc`, and `
 - **Scene caps**: `<= 8,192` layers, depth `<= 48`, unique `u32` IDs across `root`/`header_actions`/`floating_layers`, `<= 512` hit regions/layer, `<= 1,024` inline commands.
 
 ### Binary `SHDL` v1 & 1-Hop `SHFE` v1
-- **`SHDL` v1** (`<= 4 MiB`, `<= 8,192` cmds): 12-byte LE header (`magic = 0x5348444C`, `version = 1`, `reserved = 0`, `cmd_count: u32`). `ShdlVertex` (20 B): `pos: [f32; 2]`, `uv: [f32; 2]`, `rgba: [u8; 4]` (premultiplied sRGB). Opcodes: `0x01 ClippedMesh`, `0x02 VectorPath` (cached by `(layer_id, content_hash)`), `0x03 BatchQuads`, `0x04 BatchLines`, `0x05 ShapedTextRun`, `0x06/0x07 Push/PopTransform` (`<= 16`), `0x08 PushClipRect`, `0x09 PushClipRounded` (Sutherland-Hodgman), `0x0A PopClip` (`<= 8`, balanced to `0`). Caps: `65,536` verts / `131,072` indices per mesh, `131,072` / `262,144` per frame, `8,192` items per batch.
+- **`SHDL` v1** (`<= 4 MiB`, `<= 8,192` cmds): 12-byte LE header (`magic = 0x5348444C`, `version = 1`, `reserved = 0`, `cmd_count: u32`). `ShdlVertex` (20 B): `pos: [f32; 2]`, `uv: [f32; 2]`, `rgba: [u8; 4]` (premultiplied sRGB). Opcodes: `0x01 ClippedMesh`, `0x02 VectorPath` (cached by `(layer_id, hash)` where the host mixes `content_hash`, `fill_rule`, `fill`, and `stroke` so theme/state color changes never reuse stale meshes; `ShdlWriter::rounded_rect` also salts paint bytes), `0x03 BatchQuads`, `0x04 BatchLines`, `0x05 ShapedTextRun`, `0x06/0x07 Push/PopTransform` (`<= 16`), `0x08 PushClipRect`, `0x09 PushClipRounded` (Sutherland-Hodgman), `0x0A PopClip` (`<= 8`, balanced to `0`). Caps: `65,536` verts / `131,072` indices per mesh, `131,072` / `262,144` per frame, `8,192` items per batch.
+- **`ShapedTextSpec` anchor convention**: `pos` is `[anchor_x, top_y]` (`top_y` = top edge vertically, NOT center or baseline; `anchor_x` = left, center, or right edge per `align`).
 - **`SHFE` v1** (`<= 20 MiB` total, JSON `<= 6 MiB`): 16-byte LE header (`magic = 0x53484645`, `version = 1`, `surface_count: u16`, `json_len: u32`, `spsf_count: u16`, `reserved: u16 = 0`), followed by outcome JSON, `surface_count` `(surface_id, byte_len, shdl_bytes)`, and up to `8` `(surface_id, byte_len, spsf_bytes)` inline `SPSF` frames.
 
 ### Unified GPU Textures (`KernelTextureRef`) & 2-Input HUD WGSL Shaders
@@ -255,6 +260,36 @@ A plugin exports `memory`, `singularity_abi_version`, `singularity_alloc`, and `
 - **IME, drag & file drops**: `set_ime_state` (`cursor_rect`, `purpose`, `surrounding_text <= 4,096 B`, `selection_utf8`) drives Desktop & Android IME (`ime_preedit`, `ime_commit`, `ime_disabled`). `start_hud_drag` (`payload <= 16 KiB`, `label <= 128 B`, `ghost_floating_layer_id?`, `allow_board_drop`) renders the referenced floating layer as a non-interactive drag ghost (suppressed in place while dragging, falling back to a text pill) and emits `hud_drag_over`, `hud_dropped`, and `dropped_on_canvas`. `accept_os_files` + `accept_extensions` emit `file_drag_hovered` and `files_dropped`.
 - **Timing, fonts, eyedropper & audio**: `request_repaint_after` (`0..=60_000 ms` one-shot, `0` idle wakeups), `subscribe_frame_tick` (`0..=60 FPS`, pauses on collapse/minimize/blur/suspend, EMA `> 4 ms` steps `60 → 30 → 15`), bundled `SingularityMono` + custom fonts (`<= 4`, `<= 2 MiB` SFNT), `measure_text_batch` (`<= 256` runs w/ caret hit index), `pick_color`, and `audio.output` (`play_audio`/`set_audio_params`/`stop_audio`; `asset`/`blob` `<= 4 MiB` or `pcm_f32`/`pcm_i16` `<= 1 MiB` raw, `8–96 kHz`, `1–2 ch`, `8`/plugin & `16` global voices, auto-stopped on collapse/disable/reload/quarantine/revoke/suspend/exit).
 - **Visual Kernel Inspector**: Toggle **Kernel Inspector** inside **Plugin Diagnostics** to overlay layer wireframes, `HitRegion` shapes, scroll-sync badges, IME cursor rects, and live vertex/texture counts.
+
+### Complete `PluginPanelInputEvent` Reference (`"type"` snake_case tag)
+
+| Event `type` | Fields |
+| :--- | :--- |
+| `mount` | `has_secret_slots`, `today_iso?`, `plugin_id?`, `theme_preset?`, `is_dark`, `board_id?`, `board_title?`, `panel_size?` *(inner content rect)*, `initial_selection?`, `host_api_version?`, `panel_pos?`, `focused`, `viewport_size?`, `safe_insets?` *(`[top, right, bottom, left]`)*, `scale_factor?`, `platform?` *(`"windows"\|"macos"\|"linux"\|"web"\|"android"\|"ios"`)*, `theme_colors?`, `font_metrics?` |
+| `resized` | `width`, `height` *(inner content viewport size)* |
+| `visibility_changed` | `expanded`, `minimized` |
+| `panel_focus_changed` | `focused` |
+| `viewport_changed` | `viewport_size`, `safe_insets`, `scale_factor` |
+| `floating_dismissed` | `layer_id` |
+| `theme_changed` | `preset_id`, `is_dark`, `theme_colors?` |
+| `board_switched` | `board_id`, `board_title` |
+| `action_invoked` | `action_id`, `target_element_id?`, `selected_elements?` |
+| `secrets_updated` | `has_secret_slots` |
+| `header_action_clicked` | `action_id` |
+| `viewport_scrolled` | `layer_id`, `offset: [x, y]`, `viewport_size: [w, h]` |
+| `camera_changed` | `layer_id`, `offset: [x, y]`, `zoom` |
+| `frame_tick` | `now_ms`, `dt_ms` |
+| `batch` | `events: PluginPanelInputEvent[]` (`<= 64`) |
+| `pointer_down\|move\|up\|cancel\|enter\|leave` | `surface_id`, `region_id`, `pointer_id`, `pointer_kind` *(`"mouse"\|"touch"\|"pen"`)*, `button` *(`"none"\|"primary"\|"secondary"\|"middle"\|"back"\|"forward"`)*, `buttons_mask`, `click_count`, `local_pos`, `panel_pos`, `modifiers`, `pressure?`, `tilt?`, `motion_samples?` *(`[x, y, pressure][]`)* |
+| `wheel` | `surface_id`, `region_id`, `local_pos`, `delta_px: [dx, dy]`, `pinch_zoom?`, `rotation_deg?`, `modifiers` |
+| `key_down\|key_up` | `code`, `key`, `text?`, `repeat`, `modifiers` *(`{ shift, ctrl, alt, meta }`)* |
+| `clipboard_action` | `action` *(`"copy"\|"cut"\|"paste"`)*, `text?` *(on `"paste"`)* |
+| `ime_preedit` / `ime_commit` / `ime_disabled` | `text`, `cursor_utf8?: [s, e]` / `text` / *(none)* |
+| `raw_text_changed` / `raw_text_submit` / `raw_text_key_intercepted` | `layer_id`, `value`, `selection_utf8: [s, e]` / `layer_id`, `value` / `layer_id`, `key` |
+| `hud_drag_over` / `hud_dropped` / `dropped_on_canvas` | `surface_id`, `region_id`, `local_pos`, `payload`, `label` / `payload`, `world_x`, `world_y` |
+| `file_drag_hovered` / `files_dropped` | `pos: [x, y]`, `count` / `pos: [x, y]`, `files: [{ file_name, content?, content_base64? }]` |
+
+> **`theme_colors` Token Keys**: Delivered on `mount` and `theme_changed` as unmultiplied sRGBA `[r, g, b, a]` values: `panel_bg`, `panel_surface`, `panel_border`, `text_primary`, `text_muted`, `accent`, `accent_fg`, `danger`, `warning`, `success`, `canvas_bg`, `input_bg`, `hover_bg`, `selection_bg`, `divider`. Note that `hover_bg` is opaque (do not pass it raw as a `HitRegion` `hover_tint`), and `Standard`/`Compact` chrome already paints `panel_bg` behind `scene.root`.
 
 ---
 
@@ -307,15 +342,22 @@ A plugin exports `memory`, `singularity_abi_version`, `singularity_alloc`, and `
 - **`net.local`**: Plaintext `http://` strictly to `127.0.0.1`/`localhost` on allowlisted non-zero ports. **Never injects secrets.**
 - **Redirects & Secrets**: Max `5` hops; host diverging from secret binding `domain` fails closed. `301..=303` rewrites `POST -> GET` stripping body/entity headers on native; Web uses `RequestRedirect::Manual`. Secrets are stored in OS-sealed storage (native) or ephemeral memory only (Web); `mount` passes only `has_secret_slots: Record<string, boolean>`.
 
-### Extension Hooks & Important Wire Notes
-- **Reactive ports (`on_port_input`)**: `MAX_PORT_PROPAGATION_DEPTH = 16`, `MAX_WAVE_FANOUT = 128`, cycle-guarded; emits coalesce into the originating Undo step.
-- **Custom canvas tools (`on_tool_event`)**: Uses **PascalCase** tags for `CursorKind` (`"Crosshair"`), `ColorSpec` (`{"ThemeToken":"UiAccent"}` / `{"Rgba":[r,g,b,a]}`), and `ThemeTokenId`.
-- **Importers (`on_import_file`) & URL unfurlers (`on_unfurl_url`)**: Ops use **absolute world coordinates**; returning `handled: false` or error falls back natively.
-- **Exporters (`on_export_board`)**: Receives `workspace_boards` only with `BoardReadScope::Workspace`.
-- **Dynamic MCP tools (`on_mcp_tool_call`)**: Exposed as `plugin__<plugin_slug>__<tool_slug>` while desktop Singularity is running. Output fields are **`result_json`** and **`board_ops`** (not `result` / `ops`).
-- **Declarative actions (`on_action_triggered`)**: Surface on Element Toolbar, Context Menu, Radial Menu, and Command Palette (`Ctrl+K`).
-- **Subscriptions (`on_element_changed`, `on_selection_changed`, `on_connector_changed`, `on_host_event`)**: Re-entrancy depth `<= 2`; `viewport_changed` debounced `200 ms`.
-- **Migrations (`on_state_migrate`)**: Fires lazily when persisted `schema_version < decl.schema_version`.
+### Extension Hooks & Incoming Wire Schemas
+- **Async `host_reply` variants** *(delivered directly to `on_panel_event` or wrapped as `{ type: "host_reply", reply }` to `on_element_event` / `on_host_event`)*:
+  - Board: `selection_snapshot { req_id, items }`, `board_snapshot { req_id, board_id, board_title, items, connectors?, layers?, viewport? }`, `workspace_snapshot { req_id, active_board_id, boards, error? }`, `board_ops_result { req_id, ok, created_ids?, error? }`.
+  - KV & Blobs: `kv_value { req_id, key, value?, value_base64? }`, `kv_keys { req_id, keys, error? }`, `kv_mutated { req_id, key, ok, error? }`, `blob_stored { req_id, blob_ref?, error? }`, `blob_loaded { req_id, blob_ref, bytes_base64?, error? }`.
+  - HTTP: `http_stream_chunk { stream_id, data, data_base64? }`, `http_stream_done { stream_id, status, headers?, error? }`.
+  - Cloud Files: `cloud_files_listed { req_id, path, entries, cloud_connected, error? }`, `cloud_file_read { req_id, path, content?, content_base64?, etag?, modified_time?, sync_state, error? }`, `cloud_file_written { req_id, path, ok, etag?, modified_time?, conflict?, error? }`, `cloud_file_mutated { req_id, path, ok, error? }`.
+  - Device, Text & Timing: `clipboard_read_result { req_id, text?, error? }`, `clipboard_write_result { req_id, ok, error? }`, `fs_file_picked { req_id, file_name?, content?, content_base64?, files?, cancelled, error? }`, `fs_file_saved { req_id, ok, cancelled, error? }`, `text_measured_batch { req_id, results: [{ width, height, line_count, byte_index_at_x? }] }`, `color_picked { req_id, rgba, cancelled }`, `timer_fired { timer_id, now_ms }`, `plugin_message { from_plugin_id, channel, payload }`.
+- **Reactive ports (`on_port_input`)**: input `{ port, source_element_id, source_port, value }`; returns `PluginElementEventResult`. `MAX_PORT_PROPAGATION_DEPTH = 16`, `MAX_WAVE_FANOUT = 128`, cycle-guarded; emits coalesce into the originating Undo step.
+- **Custom canvas tools (`on_tool_event`)**: input `{ type: "activated"|"deactivated"|"cancel" }` | `{ type: "pointer_down"|"pointer_up", world_x, world_y, shift?, alt? }` | `{ type: "pointer_move", world_x, world_y, dragging?, shift?, alt? }` | `{ type: "key_down", key, shift?, ctrl?, alt? }`. Uses **PascalCase** tags for `CursorKind` (`"Crosshair"`), `ColorSpec` (`{"ThemeToken":"UiAccent"}` / `{"Rgba":[r,g,b,a]}`), and `ThemeTokenId`.
+- **Importers (`on_import_file`)**: input `{ importer_id, file_name, extension, mime_type?, content_utf8?, content_base64?, world_x, world_y }`. Ops use **absolute world coordinates**; returning `handled: false` or error falls back natively.
+- **URL unfurlers (`on_unfurl_url`)**: input `{ unfurler_id, url, domain, world_x, world_y }`; returns `{ handled, undo_label?, ops?, error? }`. Ops use **absolute world coordinates**; returning `handled: false` or error falls back natively.
+- **Exporters (`on_export_board`)**: input `{ exporter_id, board_title, elements: [{ element_id, kind, title, text, x, y, w, h }], connectors?, workspace_boards? }` (`workspace_boards` only with `BoardReadScope::Workspace`); returns `{ ok, filename?, mime_type?, content_utf8?, content_base64?, error? }`.
+- **Dynamic MCP tools (`on_mcp_tool_call`)**: input `{ tool_id, args, board_title?, selected_elements? }`. Exposed as `plugin__<plugin_slug>__<tool_slug>` while desktop Singularity is running. Output fields are **`result_json`** and **`board_ops`** (not `result` / `ops`).
+- **Declarative actions (`on_action_triggered`)**: input `{ action_id, surface, world_x, world_y, target_element_id?, selected_elements? }`. Surface on Element Toolbar, Context Menu, Radial Menu, and Command Palette (`Ctrl+K`).
+- **Subscriptions (`on_element_changed`, `on_selection_changed`, `on_connector_changed`, `on_host_event`)**: inputs `{ board_id, changes: [{ element_id, change: "upserted"|"moved"|"removed", kind, text?, x, y, w, h }] }`, `{ board_id, selected }`, `{ board_id, connectors }`, and `PluginHostLifecycleEvent` (`board_switched`, `theme_changed`, `viewport_changed`, `layers_changed`, `plugin_message`, `host_reply`). Re-entrancy depth `<= 2`; `viewport_changed` debounced `200 ms`.
+- **Migrations (`on_state_migrate`)**: fires lazily when persisted `schema_version < decl.schema_version`.
 
 ---
 
@@ -543,13 +585,25 @@ cargo build --target wasm32-unknown-unknown --release
 python3 -c "import zipfile; z=zipfile.ZipFile('hello-wasm.splugin','w',zipfile.ZIP_DEFLATED); z.write('manifest.toml','manifest.toml'); z.write('target/wasm32-unknown-unknown/release/hello_wasm_plugin.wasm','plugin.wasm'); z.close()"
 ```
 
+> **Rust Authoring Notes**:
+> - `export_plugin!` / `export_plugin_stateful!` expand `#[unsafe(no_mangle)]` FFI shims inside `src/lib.rs`, so apply `#[forbid(unsafe_code)]` to submodules from `lib.rs` instead of `#![forbid(unsafe_code)]` at crate root.
+> - When emitting `BoardOp::create_plugin_element`, capture and pass `mount.plugin_id` (rather than hardcoding your manifest ID) so both `--dev` (`dev.singularity.<slug>`) and signed production (`com.singularity.<slug>`) resolve cleanly.
+
 ---
 
 ## 9. Publishing to the Official Plugin Vault
 
 - **Repository**: `https://github.com/hijacked-studio/Singularity-Plugins`
 - **Live CDN**: `https://hijacked-studio.github.io/Singularity-Plugins/` *(case-sensitive)*
-- **Registry file**: `registry/plugins/<plugin_id>.toml` (stem == `id`, no `.splugin` binaries or private keys in Git): `id`, `name`, `tagline`, `description`, `license`, `trust_tier` (`"official"|"verified_community"`), `featured`, `categories` (`<= 3`), `tags` (`<= 8`), `icon = "registry/icons/<plugin_id>.svg"`, `[author]`, and `[[releases]]` with immutable **40-char lowercase hex `source_commit`**, `build_kind` (`"rust_wasm"|"js_script"`), and `platforms`.
+- **Registry file**: `registry/plugins/<plugin_id>.toml` (stem == `id`, no `.splugin` binaries or private keys in Git):
+  - Top-level fields: `id`, `name`, `tagline`, `description`, `license`, `trust_tier`, `featured`, `categories` (`<= 3`), `tags` (`<= 8`), `icon = "registry/icons/<plugin_id>.svg"`, `repository?`, `homepage?`.
+  - `[author]`: `name`, `github?`.
+  - `[[releases]]`: `version`, `published_at_unix`, `changelog?`, `source_repo`, `source_commit` *(immutable 40-char lowercase hex SHA)*, `source_subdir?`, `build_kind`, `platforms`.
+  - **Enum values**:
+    - `trust_tier`: `"official"` | `"verified_community"`
+    - `categories`: `"productivity"` | `"canvas_elements"` | `"hud_panels"` | `"ai"` | `"notes"` | `"charts"` | `"shaders"` | `"tools"` | `"import_export"` | `"mcp"` | `"utilities"`
+    - `build_kind`: `"rust_wasm"` | `"js_script"`
+    - `platforms`: `"desktop"` | `"web"` | `"android"`
 - **SVG icon rules**: `1..=32 KiB`, valid UTF-8 `<svg>`, no `<script`, `<foreignObject`, `javascript:`, `<!ENTITY`, or inline `on*=` attributes.
 - **Reserved namespace (`com.singularity.*`)**: Requires Singularity's official Ed25519 signature. For local testing before merge, pass `--dev` (rewrites to `dev.singularity.<slug>` + ` (Dev)` in memory) or `--dev-id <id>` to `singularity-plugin pack|install|hot-reload`.
 - **Revocations (`registry/revocations.toml`)**: `"warning"` shows an advisory banner; `"block"` blocks downloads and auto-quarantines installed matching versions.

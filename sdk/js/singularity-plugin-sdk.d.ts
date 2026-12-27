@@ -452,6 +452,159 @@ export type PluginElementInputEvent =
   | { type: 'connector_detached'; connector_id: PluginIdValue; peer_element_id: PluginIdValue }
   | { type: 'host_reply'; reply: PluginPanelInputEvent };
 
+export interface PluginPortInputPayload {
+  port: string;
+  source_element_id: PluginIdValue;
+  source_port: string;
+  value: unknown;
+}
+
+export interface PluginActionRequest {
+  action_id: string;
+  surface: 'element_toolbar' | 'context_menu' | 'radial_menu' | 'command_palette';
+  world_x: number;
+  world_y: number;
+  target_element_id?: PluginIdValue;
+  selected_elements?: BoardSelectionSummary[];
+}
+
+export type PluginToolInputEvent =
+  | { type: 'activated' | 'deactivated' | 'cancel' }
+  | { type: 'pointer_down' | 'pointer_up'; world_x: number; world_y: number; shift?: boolean; alt?: boolean }
+  | { type: 'pointer_move'; world_x: number; world_y: number; dragging?: boolean; shift?: boolean; alt?: boolean }
+  | { type: 'key_down'; key: string; shift?: boolean; ctrl?: boolean; alt?: boolean };
+
+export interface PluginImportRequest {
+  importer_id: string;
+  file_name: string;
+  extension: string;
+  mime_type?: string;
+  content_utf8?: string;
+  content_base64?: string;
+  world_x: number;
+  world_y: number;
+}
+
+export interface PluginExportElement {
+  element_id: PluginIdValue;
+  kind: string;
+  title: string;
+  text: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface PluginExportRequest {
+  exporter_id: string;
+  board_title: string;
+  elements: PluginExportElement[];
+  connectors?: PluginExportConnector[];
+  workspace_boards?: WorkspaceBoardSummary[];
+}
+
+export interface PluginExportOutcome {
+  ok: boolean;
+  filename?: string;
+  mime_type?: string;
+  content_utf8?: string;
+  content_base64?: string;
+  error?: string;
+}
+
+export interface PluginUrlUnfurlRequest {
+  unfurler_id: string;
+  url: string;
+  domain: string;
+  world_x: number;
+  world_y: number;
+}
+
+export interface PluginUrlUnfurlOutcome {
+  handled: boolean;
+  undo_label?: string;
+  ops?: PluginBoardOp[];
+  error?: string;
+}
+
+export interface PluginMcpToolCallRequest {
+  tool_id: string;
+  args: Record<string, unknown>;
+  board_title?: string;
+  selected_elements?: BoardSelectionSummary[];
+}
+
+export interface PluginMcpToolCallOutcome {
+  ok: boolean;
+  result_json?: unknown;
+  error?: string;
+  undo_label?: string;
+  board_ops?: PluginBoardOp[];
+}
+
+export interface WorldElementChangeItem {
+  element_id: PluginIdValue;
+  change: 'upserted' | 'moved' | 'removed';
+  kind: string;
+  text?: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface PluginElementChangedEvent {
+  board_id: string;
+  changes: WorldElementChangeItem[];
+}
+
+export interface PluginSelectionChangedEvent {
+  board_id: string;
+  selected: BoardSelectionSummary[];
+}
+
+export interface PluginConnectorChangedEvent {
+  board_id: string;
+  connectors: PluginExportConnector[];
+}
+
+export interface MeasureTextResult {
+  width: number;
+  height: number;
+  line_count: number;
+  byte_index_at_x?: number;
+}
+
+export interface HudFontMetrics {
+  mono_advance_at_14: number;
+  line_height_at_14: number;
+  ascii_advances_at_14: number[];
+}
+
+export interface CloudFileEntry {
+  name: string;
+  path: string;
+  is_dir: boolean;
+  size: number;
+  etag?: string;
+  modified_time?: string;
+  sync_state?: string;
+}
+
+export interface CloudFileConflictInfo {
+  local_size: number;
+  remote_size: number;
+  remote_etag?: string;
+  remote_modified_time?: string;
+}
+
+export interface PickedFileEntry {
+  file_name: string;
+  content?: string;
+  content_base64?: string;
+}
+
 export type PluginPanelInputEvent =
   | {
       type: 'mount';
@@ -464,9 +617,24 @@ export type PluginPanelInputEvent =
       board_title?: string;
       panel_size?: [number, number];
       initial_selection?: BoardSelectionSummary[];
+      host_api_version?: string;
+      panel_pos?: [number, number];
+      focused?: boolean;
+      viewport_size?: [number, number];
+      safe_insets?: [number, number, number, number];
+      scale_factor?: number;
+      platform?: 'windows' | 'macos' | 'linux' | 'web' | 'android' | 'ios';
+      theme_colors?: Record<string, [number, number, number, number]>;
+      font_metrics?: HudFontMetrics;
     }
   | { type: 'resized'; width: number; height: number }
-  | { type: 'theme_changed'; preset_id: string; is_dark: boolean }
+  | { type: 'visibility_changed'; expanded: boolean; minimized: boolean }
+  | { type: 'panel_focus_changed'; focused: boolean }
+  | { type: 'viewport_changed'; viewport_size: [number, number]; safe_insets: [number, number, number, number]; scale_factor: number }
+  | { type: 'floating_dismissed'; layer_id: number }
+  | { type: 'text_measured_batch'; req_id: number; results: MeasureTextResult[] }
+  | { type: 'color_picked'; req_id: number; rgba: [number, number, number, number]; cancelled: boolean }
+  | { type: 'theme_changed'; preset_id: string; is_dark: boolean; theme_colors?: Record<string, [number, number, number, number]> }
   | { type: 'board_switched'; board_id: string; board_title: string }
   | {
       type: 'action_invoked';
@@ -497,7 +665,24 @@ export type PluginPanelInputEvent =
       boards: WorkspaceBoardSummary[];
       error?: string | null;
     }
+  | { type: 'kv_value'; req_id: number; key: string; value?: string | null; value_base64?: string }
+  | { type: 'kv_keys'; req_id: number; keys: string[]; error?: string | null }
+  | { type: 'kv_mutated'; req_id: number; key: string; ok: boolean; error?: string | null }
+  | { type: 'http_stream_chunk'; stream_id: number; data: string; data_base64?: string }
+  | { type: 'http_stream_done'; stream_id: number; status: number; headers?: Array<[string, string]>; error?: string | null }
+  | { type: 'board_ops_result'; req_id: number; ok: boolean; created_ids?: PluginIdValue[]; error?: string | null }
+  | { type: 'cloud_files_listed'; req_id: number; path: string; entries: CloudFileEntry[]; cloud_connected: boolean; error?: string | null }
+  | { type: 'cloud_file_read'; req_id: number; path: string; content?: string | null; content_base64?: string; etag?: string | null; modified_time?: string | null; sync_state: string; error?: string | null }
+  | { type: 'cloud_file_written'; req_id: number; path: string; ok: boolean; etag?: string | null; modified_time?: string | null; conflict?: CloudFileConflictInfo | null; error?: string | null }
+  | { type: 'cloud_file_mutated'; req_id: number; path: string; ok: boolean; error?: string | null }
+  | { type: 'clipboard_read_result'; req_id: number; text?: string | null; error?: string | null }
+  | { type: 'clipboard_write_result'; req_id: number; ok: boolean; error?: string | null }
+  | { type: 'fs_file_picked'; req_id: number; file_name?: string | null; content?: string | null; content_base64?: string; files?: PickedFileEntry[]; cancelled: boolean; error?: string | null }
+  | { type: 'fs_file_saved'; req_id: number; ok: boolean; cancelled: boolean; error?: string | null }
+  | { type: 'blob_stored'; req_id: number; blob_ref?: string | null; error?: string | null }
+  | { type: 'blob_loaded'; req_id: number; blob_ref: string; bytes_base64?: string; error?: string | null }
   | { type: 'timer_fired'; timer_id: number; now_ms: number }
+  | { type: 'plugin_message'; from_plugin_id: string; channel: string; payload: unknown }
   | { type: 'batch'; events: PluginPanelInputEvent[] }
   | ({ type: 'pointer_down' | 'pointer_move' | 'pointer_up' | 'pointer_cancel' | 'pointer_enter' | 'pointer_leave' } & HudPointerEvent)
   | ({ type: 'wheel' } & HudWheelEvent)
@@ -512,7 +697,7 @@ export type PluginPanelInputEvent =
   | { type: 'hud_drag_over' | 'hud_dropped'; surface_id: number; region_id: number; local_pos: [number, number]; payload: string; label: string }
   | { type: 'dropped_on_canvas'; payload: string; world_x: number; world_y: number }
   | { type: 'file_drag_hovered'; pos: [number, number]; count: number }
-  | { type: 'files_dropped'; pos: [number, number]; files: Array<{ file_name: string; content?: string; content_base64?: string }> }
+  | { type: 'files_dropped'; pos: [number, number]; files: PickedFileEntry[] }
   | Record<string, unknown>;
 
 export interface PluginLayerSummary {
@@ -621,16 +806,16 @@ export interface SingularityPluginHandlers {
   onPanelEvent?(panelId: string, event: PluginPanelInputEvent): PluginPanelOutcome | Uint8Array;
   onHudDrawListRender?(panelId: string, surfaceId: number, width: number, height: number, scale: number): Uint8Array;
   onHudSurfaceRender?(panelId: string, surfaceId: number, maxW: number, maxH: number): Uint8Array;
-  onPortInput?(elementId: PluginIdValue, state: Record<string, unknown>, payload: Record<string, unknown>): PluginElementEventResult;
-  onToolEvent?(toolId: string, event: Record<string, unknown>): PluginToolOutcome;
-  onImportFile?(request: Record<string, unknown>): PluginImportOutcome;
-  onExportBoard?(request: Record<string, unknown>): Record<string, unknown>;
-  onUnfurlUrl?(request: Record<string, unknown>): Record<string, unknown>;
-  onMcpToolCall?(request: Record<string, unknown>): Record<string, unknown>;
-  onActionTriggered?(request: Record<string, unknown>): PluginActionOutcome;
-  onElementChanged?(event: Record<string, unknown>): PluginWorldEventOutcome;
-  onSelectionChanged?(event: Record<string, unknown>): PluginWorldEventOutcome;
-  onConnectorChanged?(event: Record<string, unknown>): PluginWorldEventOutcome;
+  onPortInput?(elementId: PluginIdValue, state: Record<string, unknown>, payload: PluginPortInputPayload): PluginElementEventResult;
+  onToolEvent?(toolId: string, event: PluginToolInputEvent): PluginToolOutcome;
+  onImportFile?(request: PluginImportRequest): PluginImportOutcome;
+  onExportBoard?(request: PluginExportRequest): PluginExportOutcome;
+  onUnfurlUrl?(request: PluginUrlUnfurlRequest): PluginUrlUnfurlOutcome;
+  onMcpToolCall?(request: PluginMcpToolCallRequest): PluginMcpToolCallOutcome;
+  onActionTriggered?(request: PluginActionRequest): PluginActionOutcome;
+  onElementChanged?(event: PluginElementChangedEvent): PluginWorldEventOutcome;
+  onSelectionChanged?(event: PluginSelectionChangedEvent): PluginWorldEventOutcome;
+  onConnectorChanged?(event: PluginConnectorChangedEvent): PluginWorldEventOutcome;
   onHostEvent?(event: PluginHostLifecycleEvent): PluginWorldEventOutcome;
   onStateMigrate?(elementId: PluginIdValue, fromVersion: number, toVersion: number, state: Record<string, unknown>): PluginStateMigrationResult;
   renderPixelSurface?(elementId: PluginIdValue, handle: PluginIdValue, state: Record<string, unknown>, maxW: number, maxH: number): Uint8Array;
