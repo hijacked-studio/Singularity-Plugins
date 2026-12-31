@@ -4,7 +4,7 @@
 > **100% self-contained guide for humans and AI agents.**
 > You need **zero access** to Singularity's host source code to design, manifest, build, package, test, and publish **`singularity:plugin@2.0.0`** plugins using this guide together with `sdk/` and `sdk/schemas/`.
 
-- **Contract Version**: `singularity:plugin@2.0.0` *(clean breaking cut — all `0.x` manifests are rejected)*
+- **Contract Version**: `singularity:plugin@2.0.0` *(strictly `api_version = 2.0.x`)*
 - **Core WASM Guest ABI**: v1 (`3` core exports + `18` hook exports incl. `on_hud_drawlist_render` + optional/empty-safe `on_hud_surface_render`, `singularity_load_script`, `singularity_set_memory_limit`)
 - **Wire Formats**: `HudScene` / `SHDL` v1 / `SHFE` v1 · `SPDL` v1 (`0x01`–`0x06`) · `SPSF` v1 (`<= 1024×1024` board / `<= 2048×2048` Hero HUD)
 - **Public SDKs & Schemas**: [sdk/rust/](../sdk/rust/), [sdk/rust/egui-guest/](../sdk/rust/egui-guest/), [sdk/js/](../sdk/js/), [sdk/schemas/](../sdk/schemas/), and `https://github.com/hijacked-studio/Singularity-Plugins/` *(production binaries ship zero built-in plugins)*
@@ -117,7 +117,7 @@ default_anchor = "top_right"
 # default_anchor = { beside_panel = { target_panel_id = "notes", side = "right", gap = 8.0 } }
 ```
 
-Use `capabilities = []` only when requesting zero capabilities. Legacy `0.x` manifests are rejected (`incompatible api_version ... (host supports 2.0)`).
+Use `capabilities = []` only when requesting zero capabilities. Manifests outside `api_version = 2.0.x` are rejected (`incompatible api_version ... (host supports 2.0)`).
 
 ### All 16 `PluginCapability` Variants (Tagged TOML/JSON)
 - `{ capability = "board_read", scope = "selection" | "current_board" | "workspace" }`
@@ -414,6 +414,8 @@ A plugin exports `memory`, `singularity_abi_version`, `singularity_alloc`, and `
 Live MCP agents **never** install, enable, disable, or change plugin permissions/secrets — they strictly discover and **use** already-enabled plugins through `list_plugins` (`singularity://plugins`), `create_elements`/`apply_board_plan`/`update_elements`, `use_plugin`, and dynamic `plugin__<plugin_slug>__<tool_slug>` tools.
 
 ### Checklist for AI-Friendly Plugins
+> **Official Vault requirement**: `vault-builder validate` / `pr-audit` **requires** top-level `description`, `description` on every declared surface, `[elements.state_schema]` on every element, `format_hint` on every importer, and `path_hint` on every URL unfurler (zero legacy exemptions).
+
 - **Describe every surface** (`description` `<= 512 B`): Always fill top-level `description` plus `description` on every `[[elements]]`, `[[actions]]`, `[[importers]]`, `[[exporters]]`, `[[url_unfurlers]]`, `[[hud_panels]]`, and `[[canvas_tools]]` entry so agents never guess from short UI labels alone.
 - **Pair `[elements.default_state]` with `[elements.state_schema]`**: Provide a valid sample `default_state` and a strict JSON Schema `state_schema` (`<= 16 KiB`, `additionalProperties = false`, explicit enums/ranges/`items`). The host validates `default_state` at load and rejects invalid `plugin_state_json` on live `create_elements`, `apply_board_plan`, and `update_elements`.
 - **Tolerate direct state writes in `on_element_render`**: MCP writes `plugin_state_json` directly without firing `on_element_event`, so render deterministically from `state` (with safe defaults for optional keys) and keep `fallback` (`title`, `subtitle`, `searchable_text`) accurate whenever your plugin mutates state so `get_outline`, `query_elements`, and `audit_layout` stay informative.
@@ -811,7 +813,7 @@ python3 -c "import zipfile; z=zipfile.ZipFile('hello-wasm.splugin','w',zipfile.Z
 
 | Error | Cause | Fix |
 | :--- | :--- | :--- |
-| `incompatible api_version ... (host supports 2.0)` | Manifest targets `0.x` | Set `[api_version] major = 2, minor = 0, patch = 0` and migrate to `hud_scene` |
+| `incompatible api_version ... (host supports 2.0)` | Manifest targets unsupported `api_version` | Set `[api_version] major = 2, minor = 0, patch = 0` |
 | `UnsupportedAbiVersion` | `singularity_abi_version()` != `1` | Return `1` |
 | `bad panel JSON: invalid type: map, expected variant identifier` | Passed array to `Hud.drawSurface` | Pass `{ kind: "inline", commands: [...] }` or `{ kind: "shdl_surface", surface_id, revision }` |
 | `host_requests[0]: ...` / `ops[0]: ...` / `root.children[0].hit_regions[0]: ...` | Invalid payload at reported JSON path | Fix finite floats, non-negative dims, or byte caps |

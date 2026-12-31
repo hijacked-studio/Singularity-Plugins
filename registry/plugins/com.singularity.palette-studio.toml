@@ -16,16 +16,6 @@ name = "Singularity"
 github = "hijacked-studio"
 
 [[releases]]
-version = "2.0.0"
-published_at_unix = 1798379517
-changelog = "Initial singularity:plugin@2.0.0 release with Apple-styled OKLCH HUD panel, 7 harmony modes, tonal ramp, WCAG 2.1 contrast checker, CVD simulation, eyedropper, drag-to-canvas swatches, saved library, board actions, and CSS token export."
-source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
-source_commit = "33ea2f9790efa812648240756d785a7fee7c6624"
-source_subdir = "plugins/palette-studio"
-build_kind = "rust_wasm"
-platforms = ["desktop", "web", "android"]
-
-[[releases]]
 version = "2.1.0"
 published_at_unix = 1798734064
 changelog = "Added self-describing metadata across panel, actions, and CSS exporter, ActionOutcomeBuilder adoption, and dynamic MCP tools (generate, analyze_contrast, get_palette)."
