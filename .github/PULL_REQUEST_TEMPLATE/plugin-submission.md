@@ -10,6 +10,7 @@
 - [ ] `source_commit` is an immutable 40-char commit SHA (no branches/tags)
 - [ ] Reviewed icon added at `registry/icons/<plugin_id>.svg` (`<= 32 KiB`, no scripts/foreignObject/event handlers)
 - [ ] Declared capabilities are minimal and justified below
+- [ ] AI-agent / MCP self-description included (`description` on declared surfaces, `state_schema` on custom elements, strict `input_schema` on any `[[mcp_tools]]`)
 - [ ] Tested on Singularity Desktop, Web, and/or Android
 
 ### Capability Justification

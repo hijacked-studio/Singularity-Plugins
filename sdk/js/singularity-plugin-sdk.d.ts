@@ -818,7 +818,17 @@ export interface PluginExportOutcome { ok: boolean; filename?: string; mime_type
 export interface PluginUrlUnfurlRequest { unfurler_id: string; url: string; domain: string; world_x: number; world_y: number; }
 export interface PluginUrlUnfurlOutcome { handled: boolean; undo_label?: string; ops?: PluginBoardOp[]; error?: string; }
 export interface PluginMcpToolCallRequest { tool_id: string; args: Record<string, unknown>; board_title?: string; selected_elements?: BoardSelectionSummary[]; }
-export interface PluginMcpToolCallOutcome { ok: boolean; result_json?: unknown; error?: string; undo_label?: string; board_ops?: PluginBoardOp[]; }
+export interface PluginMcpToolCallOutcome {
+  ok: boolean;
+  result_json?: unknown;
+  error?: string;
+  undo_label?: string;
+  board_ops?: PluginBoardOp[];
+  open_panel_id?: string;
+  focus_element_id?: PluginIdValue;
+  notice?: string;
+  host_requests?: PluginHostRequest[];
+}
 
 export interface WorldElementChangeItem { element_id: PluginIdValue; change: 'upserted' | 'moved' | 'removed'; kind: string; text?: string; x: number; y: number; w: number; h: number; }
 export interface PluginElementChangedEvent { board_id: string; changes: WorldElementChangeItem[]; }

@@ -46,7 +46,7 @@ pub(crate) fn validate_manifest(m: &PluginManifest) -> Result<(), String> {
         }
         validate_capability(cap)?;
     }
-    Ok(())
+    super::manifest_surfaces::validate_surfaces(m)
 }
 
 fn validate_script_entry(path: &str) -> Result<(), String> {

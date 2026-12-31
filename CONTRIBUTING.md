@@ -7,11 +7,12 @@ For the complete standalone plugin authoring specification (`singularity:plugin@
 1. Fork this repository and open a Pull Request against `main`.
 2. Add or update `registry/plugins/<plugin_id>.toml` referencing an **immutable 40-character lowercase git commit SHA** (`source_commit`).
 3. Add a clean vector icon at `registry/icons/<plugin_id>.svg` (`<= 32 KiB`, no `<script>`, `<foreignObject>`, `javascript:`, or inline `on*=` attributes).
-4. Validate locally before opening your PR:
+4. Make declared surfaces AI-agent and MCP-ready by including concise `description` fields (plus `format_hint` on importers, `path_hint` on URL unfurlers, and `[elements.state_schema]` on custom elements) and strict `input_schema` definitions on any `[[mcp_tools]]`. See [docs/PLUGIN_AUTHORING_GUIDE.md §7](docs/PLUGIN_AUTHORING_GUIDE.md).
+5. Validate locally before opening your PR:
    ```sh
    cargo run --manifest-path tools/vault-builder/Cargo.toml -- validate --registry registry
    ```
-5. The secretless `pr-validate` workflow will build your plugin from the pinned commit and post a capability & SHA-256 audit comment.
+6. The secretless `pr-validate` workflow will build your plugin from the pinned commit and post a capability & SHA-256 audit comment.
 
 ## Testing Official Plugins Locally
 

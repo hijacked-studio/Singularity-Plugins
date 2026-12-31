@@ -41,6 +41,8 @@ mod llm_req;
 #[forbid(unsafe_code)]
 mod llm_sse;
 #[forbid(unsafe_code)]
+mod mcp;
+#[forbid(unsafe_code)]
 mod media_api;
 #[forbid(unsafe_code)]
 mod media_codec;
@@ -82,6 +84,9 @@ mod tools_schema;
 mod tests;
 #[cfg(test)]
 #[forbid(unsafe_code)]
+mod tests_mcp;
+#[cfg(test)]
+#[forbid(unsafe_code)]
 mod tests_media;
 #[cfg(test)]
 #[forbid(unsafe_code)]
@@ -94,7 +99,8 @@ mod tests_ui;
 mod tests_ui_state;
 
 use singularity_plugin_sdk::{
-    HostRequest, JsonWriter, SingularityStatefulPlugin, export_plugin_stateful,
+    ActionOutcomeBuilder, HostRequest, JsonWriter, SingularityStatefulPlugin,
+    export_plugin_stateful,
 };
 
 use crate::hud::HudState;
@@ -141,10 +147,16 @@ impl SingularityStatefulPlugin for AiChatPlugin {
                 self.hud.selection_dirty = true;
             }
         }
-        world_outcome(
-            Some(PANEL_ID),
-            self.hud.panel_mounted && self.hud.selection_dirty,
-        )
+        let mut out = ActionOutcomeBuilder::handled(true);
+        out.open_panel(PANEL_ID);
+        if self.hud.panel_mounted && self.hud.selection_dirty {
+            out.host_request_raw(&HostRequest::request_repaint_after(Some(PANEL_ID), 0));
+        }
+        out.finish()
+    }
+
+    fn on_mcp_tool_call(&mut self, req: &[u8]) -> Vec<u8> {
+        mcp::handle_mcp_tool_call(&mut self.hud, req)
     }
 
     fn on_selection_changed(&mut self, req: &[u8]) -> Vec<u8> {

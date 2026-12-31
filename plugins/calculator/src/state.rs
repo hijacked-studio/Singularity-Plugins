@@ -10,7 +10,7 @@ use crate::expr::{
 };
 
 const MAX_EXPR_CHARS: usize = MAX_EXPR_BYTES;
-const MAX_TAPE_ENTRIES: usize = 64;
+pub(crate) const MAX_TAPE_ENTRIES: usize = 64;
 
 /// Complete state of a calculator instance.
 #[derive(Debug, Clone)]

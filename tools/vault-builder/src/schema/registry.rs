@@ -75,6 +75,8 @@ pub(crate) struct PluginManifest {
     pub(crate) id: String,
     pub(crate) name: String,
     pub(crate) version: String,
+    #[serde(default)]
+    pub(crate) description: String,
     pub(crate) api_version: PluginApiVersion,
     #[serde(default)]
     pub(crate) capabilities: Vec<PluginCapability>,

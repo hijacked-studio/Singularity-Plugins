@@ -17,12 +17,17 @@ mod hud_paint;
 #[forbid(unsafe_code)]
 mod hud_scene;
 #[forbid(unsafe_code)]
+mod mcp;
+#[forbid(unsafe_code)]
 mod state;
 #[forbid(unsafe_code)]
 mod theme;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[forbid(unsafe_code)]
+mod tests_mcp;
 
 use singularity_plugin_sdk::{SingularityStatefulPlugin, export_plugin_stateful};
 
@@ -61,6 +66,10 @@ impl SingularityStatefulPlugin for CalculatorPlugin {
     ) -> Vec<u8> {
         self.hud
             .render_drawlist_pull(surface_id, width_pt, height_pt)
+    }
+
+    fn on_mcp_tool_call(&mut self, req_json: &[u8]) -> Vec<u8> {
+        mcp::handle_mcp_tool_call(&mut self.hud, req_json)
     }
 }
 

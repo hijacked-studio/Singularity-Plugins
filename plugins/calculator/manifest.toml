@@ -1,7 +1,7 @@
 id = "com.singularity.calculator"
 name = "Calculator"
-version = "2.0.0"
-description = "Scientific calculator HUD with live preview, history tape, memory registers, clipboard, and interactive canvas card."
+version = "2.1.0"
+description = "Scientific calculator HUD with live preview, history tape, memory registers, clipboard, interactive canvas card, and MCP tools."
 
 [api_version]
 major = 2
@@ -21,9 +21,14 @@ capability = "clipboard"
 read = false
 write = true
 
+[[capabilities]]
+capability = "mcp_tools"
+tool_ids = ["evaluate", "get_state"]
+
 [[elements]]
 element_type = "calculator"
 label = "Calculator"
+description = "Interactive scientific calculator canvas card displaying an expression, evaluated result, optional error label, and a reactive numeric `result` output port. State holds `expr`, `result`, `deg`, `evaluated`, `ans`, and optional `error`."
 ui_icon = "calculator"
 default_size = [260.0, 320.0]
 min_size = [220.0, 260.0]
@@ -38,6 +43,37 @@ expr = ""
 result = "0"
 deg = true
 
+[elements.state_schema]
+type = "object"
+additionalProperties = false
+
+[elements.state_schema.properties.expr]
+type = "string"
+maxLength = 128
+description = "Current expression or formatted result shown on the card."
+
+[elements.state_schema.properties.result]
+type = "string"
+maxLength = 64
+description = "Formatted numeric result string."
+
+[elements.state_schema.properties.deg]
+type = "boolean"
+description = "True for degrees mode; false for radians mode."
+
+[elements.state_schema.properties.evaluated]
+type = "boolean"
+description = "True when `expr` holds a completed evaluation."
+
+[elements.state_schema.properties.ans]
+type = "number"
+description = "Last evaluated finite numeric answer used by `ans`."
+
+[elements.state_schema.properties.error]
+type = "string"
+maxLength = 64
+description = "Optional evaluation error label displayed on the card."
+
 [[elements.ports]]
 name = "result"
 direction = "output"
@@ -48,6 +84,7 @@ label = "Result"
 panel_id = "main"
 title = "Calculator"
 subtitle = "Scientific · Tape"
+description = "Floating standard and scientific calculator panel with live expression preview, scrollable history tape, memory registers, clipboard copy/paste, sticky-note pinning, and canvas card insertion."
 ui_icon = "calculator"
 default_shortcut = "Alt+Shift+C"
 default_size = [344.0, 520.0]
@@ -60,3 +97,56 @@ corner_radius = 12.0
 subscribe_keyboard = true
 intercept_shortcuts = ["clipboard"]
 default_anchor = "top_right"
+
+[[mcp_tools]]
+tool_id = "evaluate"
+description = "Evaluate a scientific math expression in the Calculator plugin, append it to history tape, and optionally insert a Calculator canvas card, pin a sticky note, or open the Calculator HUD panel."
+read_only = false
+destructive = false
+
+[mcp_tools.input_schema]
+type = "object"
+additionalProperties = false
+required = ["expr"]
+
+[mcp_tools.input_schema.properties.expr]
+type = "string"
+minLength = 1
+maxLength = 128
+description = "Math expression (supports +, -, *, /, ^, %, !, parentheses, sqrt, sin, cos, tan, ln, log, abs, pi, e, ans)."
+
+[mcp_tools.input_schema.properties.deg]
+type = "boolean"
+description = "Optional angle unit override (true = degrees, false = radians). Defaults to current calculator mode."
+
+[mcp_tools.input_schema.properties.insert_card]
+type = "boolean"
+description = "When true, inserts a Calculator canvas card preloaded with the evaluated result."
+
+[mcp_tools.input_schema.properties.pin_sticky]
+type = "boolean"
+description = "When true, pins a sticky note reading '<expr> = <result>' to the board."
+
+[mcp_tools.input_schema.properties.x]
+type = "number"
+description = "Optional world X coordinate for inserted card or sticky note (default 0)."
+
+[mcp_tools.input_schema.properties.y]
+type = "number"
+description = "Optional world Y coordinate for inserted card or sticky note (default 0)."
+
+[mcp_tools.input_schema.properties.open_panel]
+type = "boolean"
+description = "When true, opens the Calculator HUD panel."
+
+[[mcp_tools]]
+tool_id = "get_state"
+description = "Return the Calculator plugin's current expression, display value, last result, memory register, angle mode, layout mode, and recent history tape entries."
+read_only = true
+destructive = false
+
+[mcp_tools.input_schema]
+type = "object"
+additionalProperties = false
+
+[mcp_tools.input_schema.properties]
