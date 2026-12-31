@@ -644,6 +644,36 @@
         { "type": "object", "required": ["op"], "additionalProperties": false, "properties": { "op": { "const": "cancel_hud_drag" } } },
         { "type": "object", "required": ["op", "layer_id", "start", "end"], "additionalProperties": false, "properties": { "op": { "const": "set_text_selection" }, "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 }, "layer_id": { "type": "integer", "minimum": 0 }, "start": { "type": "integer", "minimum": 0 }, "end": { "type": "integer", "minimum": 0 } } }
       ]
+    },
+    "PluginActionOutcome": {
+      "type": "object",
+      "required": ["handled"],
+      "additionalProperties": false,
+      "properties": {
+        "handled": { "type": "boolean" },
+        "undo_label": { "type": "string" },
+        "ops": { "type": "array", "maxItems": 128, "items": { "$ref": "#/$defs/PluginBoardOp" } },
+        "open_panel_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "focus_element_id": { "$ref": "#/$defs/U64OrString" },
+        "notice": { "type": "string", "maxLength": 256 },
+        "host_requests": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/HostRequest" } }
+      }
+    },
+    "PluginMcpToolCallOutcome": {
+      "type": "object",
+      "required": ["ok"],
+      "additionalProperties": false,
+      "properties": {
+        "ok": { "type": "boolean" },
+        "result_json": {},
+        "error": { "type": "string" },
+        "undo_label": { "type": "string" },
+        "board_ops": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/PluginBoardOp" } },
+        "open_panel_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "focus_element_id": { "$ref": "#/$defs/U64OrString" },
+        "notice": { "type": "string", "maxLength": 256 },
+        "host_requests": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/HostRequest" } }
+      }
     }
   }
 }

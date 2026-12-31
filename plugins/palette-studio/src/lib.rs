@@ -29,6 +29,8 @@ mod hud_scene_aux;
 #[forbid(unsafe_code)]
 mod layout;
 #[forbid(unsafe_code)]
+mod mcp;
+#[forbid(unsafe_code)]
 mod paint_helpers;
 #[forbid(unsafe_code)]
 mod presets;
@@ -37,6 +39,9 @@ mod theme;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[forbid(unsafe_code)]
+mod tests_mcp;
 
 use singularity_plugin_sdk::{SingularityStatefulPlugin, export_plugin_stateful};
 
@@ -69,6 +74,10 @@ impl SingularityStatefulPlugin for PaletteStudioPlugin {
 
     fn on_export_board(&mut self, req_json: &[u8]) -> Vec<u8> {
         extensions::handle_export_board(&self.hud, req_json)
+    }
+
+    fn on_mcp_tool_call(&mut self, req_json: &[u8]) -> Vec<u8> {
+        mcp::handle_mcp_tool_call(&mut self.hud, req_json)
     }
 }
 

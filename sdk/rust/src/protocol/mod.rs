@@ -3,6 +3,7 @@
 mod board_ops;
 mod board_ops_ext;
 mod board_styles;
+mod ext_outcomes;
 mod hud_specs;
 mod requests;
 mod requests_ext;
@@ -25,6 +26,7 @@ pub use board_styles::{
     FallbackSummary, PortDirection, PortSpec, PortValueKind, SHAPE_KINDS, SurfacePatch,
     TextStylePatch,
 };
+pub use ext_outcomes::{ActionOutcomeBuilder, McpToolOutcomeBuilder};
 pub use hud_specs::{
     HudAudioSource, HudShaderRegisterSpec, HudShaderUniformUpdate, MeasureTextItem, PanelDockSide,
     UiPanelAnchor,

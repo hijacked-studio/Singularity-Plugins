@@ -1,11 +1,11 @@
 //! Wire-format tests for typed HUD Kernel specs, board style patches, and tool previews.
 
 use super::{
-    AudioPlayOpts, ConnectorArrowEnd, ConnectorLineStyle, ConnectorSide, CreateElementKind,
-    ElementCaps, FallbackSummary, HostRequest, HudAudioSource, HudShaderRegisterSpec,
-    HudShaderUniformUpdate, MeasureTextItem, PanelDockSide, PortDirection, PortSpec, PortValueKind,
-    SHAPE_KINDS, SurfacePatch, TextStylePatch, ToolOutcomeBuilder, ToolPreviewColor,
-    ToolPreviewShape, UiPanelAnchor,
+    ActionOutcomeBuilder, AudioPlayOpts, ConnectorArrowEnd, ConnectorLineStyle, ConnectorSide,
+    CreateElementKind, ElementCaps, FallbackSummary, HostRequest, HudAudioSource,
+    HudShaderRegisterSpec, HudShaderUniformUpdate, McpToolOutcomeBuilder, MeasureTextItem,
+    PanelDockSide, PortDirection, PortSpec, PortValueKind, SHAPE_KINDS, SurfacePatch,
+    TextStylePatch, ToolOutcomeBuilder, ToolPreviewColor, ToolPreviewShape, UiPanelAnchor,
 };
 use crate::kernel::{
     HudHeaderAction, KernelLayerBuilder, KernelTextureRef, SceneBuilder, ScenePatchBuilder,
@@ -213,4 +213,39 @@ fn typed_board_styles_enums_and_tool_preview_match_wire_contract() {
     assert!(tool_json.contains(r#""fill":{"Rgba":[255,0,0,64]}"#));
     assert!(tool_json.contains(r#""kind":"label""#));
     assert!(tool_json.contains(r#""cursor":"crosshair""#));
+}
+
+#[test]
+fn typed_action_and_mcp_outcome_builders_match_wire_contract() {
+    let mut act = ActionOutcomeBuilder::handled(true);
+    act.undo_label("Format")
+        .open_panel("inspector")
+        .focus_element(7)
+        .notice("Formatted")
+        .host_request_raw(&HostRequest::show_notice("Done", "success"));
+    let act_json = String::from_utf8(act.finish()).expect("utf8");
+    assert!(act_json.contains(r#""handled":true"#));
+    assert!(act_json.contains(r#""open_panel_id":"inspector""#));
+    assert!(act_json.contains(r#""focus_element_id":7"#));
+    assert!(act_json.contains(r#""notice":"Formatted""#));
+    assert!(act_json.contains(r#""host_requests":[{"op":"show_notice""#));
+
+    let mut mcp = McpToolOutcomeBuilder::ok();
+    mcp.result_json_raw(r#"{"saved":true}"#)
+        .undo_label("MCP Edit")
+        .open_panel("inspector")
+        .focus_element(9)
+        .notice("Updated")
+        .host_request_raw(&HostRequest::kv_set(Some(1), "k", "v"));
+    let mcp_json = String::from_utf8(mcp.finish()).expect("utf8");
+    assert!(mcp_json.contains(r#""ok":true"#));
+    assert!(mcp_json.contains(r#""result_json":{"saved":true}"#));
+    assert!(mcp_json.contains(r#""open_panel_id":"inspector""#));
+    assert!(mcp_json.contains(r#""focus_element_id":9"#));
+    assert!(mcp_json.contains(r#""notice":"Updated""#));
+    assert!(mcp_json.contains(r#""host_requests":[{"op":"kv_set""#));
+
+    let err_json =
+        String::from_utf8(McpToolOutcomeBuilder::err("bad input").finish()).expect("utf8");
+    assert_eq!(err_json, r#"{"ok":false,"error":"bad input"}"#);
 }

@@ -6,7 +6,7 @@ license = "MIT"
 trust_tier = "official"
 featured = true
 categories = ["ai", "hud_panels", "productivity"]
-tags = ["ai", "chat", "byok", "llm", "agents", "media", "board"]
+tags = ["ai", "chat", "byok", "llm", "agents", "media", "board", "mcp"]
 icon = "registry/icons/com.singularity.ai-chat.svg"
 repository = "https://github.com/hijacked-studio/Singularity-Plugins"
 homepage = "https://hijacked-studio.github.io/Singularity-Plugins/"
@@ -21,6 +21,16 @@ published_at_unix = 1798403827
 changelog = "Initial singularity:plugin@2.0.0 release with Apple-styled BYOK HUD panel, 16 cloud providers + 3 local presets, OS-sealed blind secret injection, live model discovery, 12 autonomous board & media tools, inline AI image preview & audio playback, drag-to-board media, live selection sync, and KV-persisted threads."
 source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
 source_commit = "ca2ad0f9dddce4d8a2f9f61b52bfdde928ac7a46"
+source_subdir = "plugins/ai-chat"
+build_kind = "rust_wasm"
+platforms = ["desktop", "web", "android"]
+
+[[releases]]
+version = "2.1.0"
+published_at_unix = 1798734064
+changelog = "Added self-describing panel/action metadata, ActionOutcomeBuilder adoption, and non-secret dynamic MCP tools (get_status, read_thread, configure)."
+source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
+source_commit = "8c4c5033849c53e7d84941fa8247d0f3faf44e92"
 source_subdir = "plugins/ai-chat"
 build_kind = "rust_wasm"
 platforms = ["desktop", "web", "android"]

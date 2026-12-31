@@ -1,7 +1,7 @@
 id = "com.singularity.palette-studio"
 name = "Palette Studio"
-version = "2.0.0"
-description = "Smart OKLCH color palette generator with harmonies, WCAG contrast, CVD preview, eyedropper, board actions, and CSS token export."
+version = "2.1.0"
+description = "Smart OKLCH color palette generator with harmonies, WCAG contrast, CVD preview, eyedropper, board actions, CSS token export, and MCP tools."
 
 [api_version]
 major = 2
@@ -29,10 +29,15 @@ capability = "clipboard"
 read = false
 write = true
 
+[[capabilities]]
+capability = "mcp_tools"
+tool_ids = ["generate", "analyze_contrast", "get_palette"]
+
 [[hud_panels]]
 panel_id = "main"
 title = "Palette Studio"
 subtitle = "Color Harmonies"
+description = "Floating OKLCH color palette studio with 7 harmony modes, swatch locking, tonal ramps, WCAG contrast badge, CVD simulation, eyedropper, and saved palette library."
 ui_icon = "palette"
 default_shortcut = "Alt+Shift+P"
 default_size = [368.0, 504.0]
@@ -49,6 +54,7 @@ default_anchor = "top_right"
 [[actions]]
 action_id = "apply-palette"
 label = "Apply Active Palette"
+description = "Applies the active 5-color palette cyclically to unlocked selected board elements (color swatches get exact hex; other elements get background, border, and accessible text color)."
 surfaces = ["element_toolbar", "context_menu", "command_palette"]
 target = "selection"
 ui_icon = "palette"
@@ -56,6 +62,7 @@ ui_icon = "palette"
 [[actions]]
 action_id = "extract-palette"
 label = "Extract Palette from Selection"
+description = "Samples up to 5 unique colors from selected color swatches, titles, or text hex tokens, seeds the active palette, and opens Palette Studio."
 surfaces = ["context_menu", "command_palette"]
 target = "selection"
 ui_icon = "eye_drop"
@@ -63,6 +70,7 @@ ui_icon = "eye_drop"
 [[actions]]
 action_id = "insert-palette-strip"
 label = "Insert Palette Swatch Strip"
+description = "Inserts a framed horizontal strip containing 5 native color_swatch elements for the active palette at the target world position."
 surfaces = ["command_palette"]
 target = "any"
 ui_icon = "palette"
@@ -70,5 +78,99 @@ ui_icon = "palette"
 [[exporters]]
 exporter_id = "css-tokens"
 label = "Palette CSS Tokens (.css)"
+description = "Exports unique hex colors found in board element titles/text (or the active 5-swatch palette if none found) as CSS :root custom properties annotated with names and OKLCH coordinates."
 extension = "css"
 mime_type = "text/css"
+
+[[mcp_tools]]
+tool_id = "generate"
+description = "Generate or set a 5-color OKLCH palette using a harmony mode, seed hex color, or explicit color list, and optionally insert a framed swatch strip on the board, save to the library, or open Palette Studio."
+read_only = false
+destructive = false
+
+[mcp_tools.input_schema]
+type = "object"
+additionalProperties = false
+
+[mcp_tools.input_schema.properties.mode]
+type = "string"
+enum = ["smart", "analogous", "complementary", "split", "triadic", "tetradic", "mono"]
+description = "Harmony strategy used to generate swatches."
+
+[mcp_tools.input_schema.properties.seed_hex]
+type = "string"
+minLength = 3
+maxLength = 9
+description = "Optional anchor hex color (e.g. '#6366F1') to harmonize from."
+
+[mcp_tools.input_schema.properties.colors]
+type = "array"
+minItems = 1
+maxItems = 5
+description = "Optional explicit hex colors (1 to 5) to seed/set the palette; remaining slots are filled by harmony."
+
+[mcp_tools.input_schema.properties.colors.items]
+type = "string"
+minLength = 3
+maxLength = 9
+
+[mcp_tools.input_schema.properties.name]
+type = "string"
+minLength = 1
+maxLength = 64
+description = "Optional palette name."
+
+[mcp_tools.input_schema.properties.insert_strip]
+type = "boolean"
+description = "When true, inserts a framed 5-swatch strip onto the board."
+
+[mcp_tools.input_schema.properties.x]
+type = "number"
+description = "Optional world X origin when inserting a swatch strip (default 0)."
+
+[mcp_tools.input_schema.properties.y]
+type = "number"
+description = "Optional world Y origin when inserting a swatch strip (default 0)."
+
+[mcp_tools.input_schema.properties.save_to_library]
+type = "boolean"
+description = "When true, saves the resulting palette into the plugin's KV library."
+
+[mcp_tools.input_schema.properties.open_panel]
+type = "boolean"
+description = "When true, opens the Palette Studio HUD panel."
+
+[[mcp_tools]]
+tool_id = "analyze_contrast"
+description = "Compute WCAG 2.1 contrast ratio, accessibility grade (AAA/AA/AA+/Fail), OKLCH coordinates, recommended foreground text color, and CVD simulations (protan, deutan, tritan) for two hex colors."
+read_only = true
+destructive = false
+
+[mcp_tools.input_schema]
+type = "object"
+additionalProperties = false
+required = ["foreground", "background"]
+
+[mcp_tools.input_schema.properties.foreground]
+type = "string"
+minLength = 3
+maxLength = 9
+description = "Foreground hex color (e.g. '#FFFFFF')."
+
+[mcp_tools.input_schema.properties.background]
+type = "string"
+minLength = 3
+maxLength = 9
+description = "Background hex color (e.g. '#0F172A')."
+
+[[mcp_tools]]
+tool_id = "get_palette"
+description = "Return the currently active Palette Studio palette (name, mode, 5 swatches with hex/OKLCH/name/best_text_hex, tonal ramp, best contrast pair) and saved library count."
+read_only = true
+destructive = false
+
+[mcp_tools.input_schema]
+type = "object"
+additionalProperties = false
+
+[mcp_tools.input_schema.properties]

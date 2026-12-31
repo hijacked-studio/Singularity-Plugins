@@ -136,6 +136,7 @@
       "properties": {
         "element_type": { "type": "string", "minLength": 1, "maxLength": 64 },
         "label": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 512 },
         "icon_asset": { "type": "string" },
         "default_size": { "type": "array", "prefixItems": [{ "type": "number", "minimum": 64, "maximum": 2048 }, { "type": "number", "minimum": 64, "maximum": 2048 }], "minItems": 2, "maxItems": 2 },
         "min_size": { "type": "array", "prefixItems": [{ "type": "number", "minimum": 0, "maximum": 16384 }, { "type": "number", "minimum": 0, "maximum": 16384 }], "minItems": 2, "maxItems": 2 },
@@ -147,6 +148,7 @@
         "default_subtitle": { "type": "string", "maxLength": 4096 },
         "default_searchable_text": { "type": "string", "maxLength": 4096 },
         "default_state": {},
+        "state_schema": { "type": "object" },
         "ports": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/PortSpec" } }
       }
     },
@@ -158,6 +160,7 @@
         "panel_id": { "type": "string", "minLength": 1, "maxLength": 64 },
         "title": { "type": "string", "minLength": 1 },
         "subtitle": { "type": "string", "maxLength": 128 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 512 },
         "icon_asset": { "type": "string" },
         "default_shortcut": { "type": "string" },
         "default_size": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2 },
@@ -185,6 +188,7 @@
       "properties": {
         "tool_id": { "type": "string", "minLength": 1, "maxLength": 64 },
         "label": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 512 },
         "icon_asset": { "type": "string" },
         "ui_icon": { "$ref": "#/$defs/PluginUiIcon" },
         "cursor": { "enum": ["Default", "Pointer", "Text", "Grab", "Crosshair", "NotAllowed", "Grabbing", "Move", "ResizeHorizontal", "ResizeVertical", "ResizeNwSe", "ResizeNeSw", "ZoomIn", "ZoomOut", "None", "default", "pointer", "text", "grab", "crosshair", "not_allowed", "grabbing", "move", "resize_horizontal", "resize_vertical", "resize_nw_se", "resize_ne_sw", "zoom_in", "zoom_out", "none"] },
@@ -198,6 +202,8 @@
       "properties": {
         "importer_id": { "type": "string", "minLength": 1, "maxLength": 64 },
         "label": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "format_hint": { "type": "string", "minLength": 1, "maxLength": 512 },
         "extensions": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 16 } },
         "mime_types": { "type": "array", "items": { "type": "string" } }
       }
@@ -209,6 +215,7 @@
       "properties": {
         "exporter_id": { "type": "string", "minLength": 1, "maxLength": 64 },
         "label": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 512 },
         "extension": { "type": "string", "minLength": 1, "maxLength": 16 },
         "mime_type": { "type": "string", "minLength": 1 }
       }
@@ -220,6 +227,8 @@
       "properties": {
         "unfurler_id": { "type": "string", "minLength": 1, "maxLength": 64 },
         "label": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "path_hint": { "type": "string", "minLength": 1, "maxLength": 256 },
         "domains": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 253 } }
       }
     },
@@ -242,6 +251,7 @@
       "properties": {
         "action_id": { "type": "string", "minLength": 1, "maxLength": 64 },
         "label": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 512 },
         "surfaces": { "type": "array", "minItems": 1, "items": { "enum": ["element_toolbar", "context_menu", "radial_menu", "command_palette"] } },
         "target": { "enum": ["any", "selection", "own_elements"] },
         "element_types": { "type": "array", "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 64 } },

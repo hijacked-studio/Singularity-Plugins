@@ -13,9 +13,9 @@ Singularity ships zero built-in plugins in production binaries; all official `si
 
 | Plugin | ID | Version | Surfaces | Source |
 | :--- | :--- | :--- | :--- | :--- |
-| Calculator | `com.singularity.calculator` | `2.0.0` | HUD Panel + Canvas Element | [`plugins/calculator`](plugins/calculator) |
-| Palette Studio | `com.singularity.palette-studio` | `2.0.0` | HUD Panel + Board Actions + Exporter | [`plugins/palette-studio`](plugins/palette-studio) |
-| AI Chat | `com.singularity.ai-chat` | `2.0.0` | HUD Panel + Board Actions + Media | [`plugins/ai-chat`](plugins/ai-chat) |
+| Calculator | `com.singularity.calculator` | `2.1.0` | HUD Panel + Canvas Element + MCP Tools | [`plugins/calculator`](plugins/calculator) |
+| Palette Studio | `com.singularity.palette-studio` | `2.1.0` | HUD Panel + Board Actions + Exporter + MCP Tools | [`plugins/palette-studio`](plugins/palette-studio) |
+| AI Chat | `com.singularity.ai-chat` | `2.1.0` | HUD Panel + Board Actions + Media + MCP Tools | [`plugins/ai-chat`](plugins/ai-chat) |
 
 ## Automated Deployment Pipeline
 

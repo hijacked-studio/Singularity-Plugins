@@ -244,6 +244,52 @@ declare namespace SingularitySDK {
     cursor?: CursorKindName; deactivate_tool?: boolean; commit?: { undo_label: string; ops: PluginBoardOp[] };
     notice?: string; host_requests?: PluginHostRequest[];
   }
+  interface BoardSelectionSummary {
+    element_id: PluginIdValue; kind: string; title: string; text: string;
+    x: number; y: number; w: number; h: number; plugin_id?: string; element_type?: string;
+  }
+  interface PluginExportElement {
+    element_id: PluginIdValue; kind: string; title: string; text: string;
+    x: number; y: number; w: number; h: number;
+  }
+  interface PluginExportConnector {
+    connector_id: PluginIdValue; from_element_id: PluginIdValue; to_element_id: PluginIdValue; label?: string;
+  }
+  interface PluginActionRequest {
+    action_id: string; surface: 'element_toolbar' | 'context_menu' | 'radial_menu' | 'command_palette';
+    world_x: number; world_y: number; target_element_id?: PluginIdValue; selected_elements?: BoardSelectionSummary[];
+  }
+  interface PluginActionOutcome {
+    handled: boolean; undo_label?: string; ops?: PluginBoardOp[]; open_panel_id?: string;
+    focus_element_id?: PluginIdValue; notice?: string; host_requests?: PluginHostRequest[];
+  }
+  interface PluginImportRequest {
+    importer_id: string; file_name: string; extension: string; mime_type?: string;
+    content_utf8?: string; content_base64?: string; world_x: number; world_y: number;
+  }
+  interface PluginImportOutcome {
+    handled: boolean; undo_label?: string; ops?: PluginBoardOp[]; notice?: string; error?: string;
+  }
+  interface PluginExportRequest {
+    exporter_id: string; board_title: string; elements: PluginExportElement[];
+    connectors?: PluginExportConnector[]; workspace_boards?: unknown[];
+  }
+  interface PluginExportOutcome {
+    ok: boolean; filename?: string; mime_type?: string; content_utf8?: string; content_base64?: string; error?: string;
+  }
+  interface PluginUrlUnfurlRequest {
+    unfurler_id: string; url: string; domain: string; world_x: number; world_y: number;
+  }
+  interface PluginUrlUnfurlOutcome {
+    handled: boolean; undo_label?: string; ops?: PluginBoardOp[]; error?: string;
+  }
+  interface PluginMcpToolCallRequest {
+    tool_id: string; args: Record<string, unknown>; board_title?: string; selected_elements?: BoardSelectionSummary[];
+  }
+  interface PluginMcpToolCallOutcome {
+    ok: boolean; result_json?: unknown; error?: string; undo_label?: string; board_ops?: PluginBoardOp[];
+    open_panel_id?: string; focus_element_id?: PluginIdValue; notice?: string; host_requests?: PluginHostRequest[];
+  }
 
   function rgba(r: number, g: number, b: number, a?: number): ColorSpec;
   function themeColor(tokenId: number): ColorSpec;
@@ -336,11 +382,11 @@ interface SingularityPluginHandlers {
   onHudSurfaceRender?(panelId: string, surfaceId: number, maxW: number, maxH: number): Uint8Array;
   onPortInput?(elementId: number | string, state: Record<string, unknown>, payload: Record<string, unknown>): Record<string, unknown>;
   onToolEvent?(toolId: string, event: Record<string, unknown>): SingularitySDK.PluginToolOutcome;
-  onImportFile?(request: Record<string, unknown>): Record<string, unknown>;
-  onExportBoard?(request: Record<string, unknown>): Record<string, unknown>;
-  onUnfurlUrl?(request: Record<string, unknown>): Record<string, unknown>;
-  onMcpToolCall?(request: Record<string, unknown>): Record<string, unknown>;
-  onActionTriggered?(request: Record<string, unknown>): Record<string, unknown>;
+  onImportFile?(request: SingularitySDK.PluginImportRequest): SingularitySDK.PluginImportOutcome;
+  onExportBoard?(request: SingularitySDK.PluginExportRequest): SingularitySDK.PluginExportOutcome;
+  onUnfurlUrl?(request: SingularitySDK.PluginUrlUnfurlRequest): SingularitySDK.PluginUrlUnfurlOutcome;
+  onMcpToolCall?(request: SingularitySDK.PluginMcpToolCallRequest): SingularitySDK.PluginMcpToolCallOutcome;
+  onActionTriggered?(request: SingularitySDK.PluginActionRequest): SingularitySDK.PluginActionOutcome;
   onElementChanged?(event: Record<string, unknown>): Record<string, unknown>;
   onSelectionChanged?(event: Record<string, unknown>): Record<string, unknown>;
   onConnectorChanged?(event: Record<string, unknown>): Record<string, unknown>;

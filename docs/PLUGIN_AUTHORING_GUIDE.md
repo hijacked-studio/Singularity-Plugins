@@ -138,14 +138,14 @@ Use `capabilities = []` only when requesting zero capabilities. Legacy `0.x` man
 - `{ capability = "fs_user_picker", allowed_extensions = ["csv", "json"] }`
 
 ### Surface Declaration Tables
-- `[[elements]]`: `element_type`, `label`, `icon_asset?`, `default_size?: [w, h]` (`64..=2048`), `min_size?: [w, h]`, `rotatable?`, `aspect_locked_by_default?`, `connectable?` (default `true`), `schema_version?` (default `1`), `ui_icon?`, `default_subtitle?`, `default_searchable_text?`, `[elements.default_state]`, `[[elements.ports]]` (`name`, `direction: "input"|"output"|"bidirectional"`, `value_kind: "any"|"number"|"text"|"bool"|"json"|"color"`, `label`).
-- `[[hud_panels]]`: `panel_id`, `title`, `subtitle?`, `icon_asset?`, `ui_icon?`, `default_shortcut?`, `default_size?`, `min_size?`, `max_size?`, `resizable?`, `default_expanded?`, `window_style?: "standard"|"compact"|"frameless"`, `transparent?`, `pass_through_unhit?`, `corner_radius?` (`0..=64`), `subscribe_keyboard?`, `accept_os_files?`, `fonts?`, `intercept_shortcuts?`, `accept_extensions?`, `default_anchor?`.
-- `[[canvas_tools]]`: `tool_id`, `label`, `icon_asset?`, `ui_icon?`, `cursor?` (**PascalCase**: `"Default"|"Pointer"|"Text"|"Grab"|"Crosshair"|"NotAllowed"`), `shortcut_hint?`.
-- `[[importers]]`: `importer_id`, `label`, `extensions` (`1..=16` lowercase `[a-z0-9]`, no leading dot), `mime_types?`.
-- `[[exporters]]`: `exporter_id`, `label`, `extension` (single lowercase `[a-z0-9]`, no leading dot), `mime_type`.
-- `[[url_unfurlers]]`: `unfurler_id`, `label`, `domains` (`1..=16` exact HTTPS hostnames).
+- `[[elements]]`: `element_type`, `label`, `description?` (`<= 512 B`), `icon_asset?`, `default_size?: [w, h]` (`64..=2048`), `min_size?: [w, h]`, `rotatable?`, `aspect_locked_by_default?`, `connectable?` (default `true`), `schema_version?` (default `1`), `ui_icon?`, `default_subtitle?`, `default_searchable_text?`, `[elements.default_state]`, `[elements.state_schema]` (strict JSON Schema `<= 16 KiB`: root `"type": "object"`, explicit `properties`, explicit array `items`, no `$ref`/`$defs`/opaque objects; validates `default_state` at load and live MCP writes), `[[elements.ports]]` (`name`, `direction: "input"|"output"|"bidirectional"`, `value_kind: "any"|"number"|"text"|"bool"|"json"|"color"`, `label`).
+- `[[hud_panels]]`: `panel_id`, `title`, `subtitle?`, `description?` (`<= 512 B`), `icon_asset?`, `ui_icon?`, `default_shortcut?`, `default_size?`, `min_size?`, `max_size?`, `resizable?`, `default_expanded?`, `window_style?: "standard"|"compact"|"frameless"`, `transparent?`, `pass_through_unhit?`, `corner_radius?` (`0..=64`), `subscribe_keyboard?`, `accept_os_files?`, `fonts?`, `intercept_shortcuts?`, `accept_extensions?`, `default_anchor?`.
+- `[[canvas_tools]]`: `tool_id`, `label`, `description?` (`<= 512 B`), `icon_asset?`, `ui_icon?`, `cursor?` (**PascalCase**: `"Default"|"Pointer"|"Text"|"Grab"|"Crosshair"|"NotAllowed"`), `shortcut_hint?`.
+- `[[importers]]`: `importer_id`, `label`, `description?` (`<= 512 B`), `format_hint?` (`<= 512 B`, expected input syntax/structure), `extensions` (`1..=16` lowercase `[a-z0-9]`, no leading dot), `mime_types?`.
+- `[[exporters]]`: `exporter_id`, `label`, `description?` (`<= 512 B`), `extension` (single lowercase `[a-z0-9]`, no leading dot), `mime_type`.
+- `[[url_unfurlers]]`: `unfurler_id`, `label`, `description?` (`<= 512 B`), `path_hint?` (`<= 256 B`, e.g. `"/{owner}/{repo}/issues/{number}"`), `domains` (`1..=16` exact HTTPS hostnames).
 - `[[mcp_tools]]`: `tool_id` (`plugin__<plugin_slug>__<tool_slug>`, `<= 64 B`), `description`, `input_schema` (strict JSON Schema: root `"type": "object"`, explicit `properties`, every `required` key inside `properties`, explicit array `items`, **NO** `$ref`/`$defs`/opaque objects/untyped arrays), `read_only?`, `destructive?`.
-- `[[actions]]` (`<= 32`): `action_id`, `label`, `surfaces` (`"element_toolbar"|"context_menu"|"radial_menu"|"command_palette"`), `target?: "any"|"selection"|"own_elements"`, `element_types?`, `icon_asset?`, `ui_icon?`, `shortcut_hint?`, `destructive?`.
+- `[[actions]]` (`<= 32`): `action_id`, `label`, `description?` (`<= 512 B`), `surfaces` (`"element_toolbar"|"context_menu"|"radial_menu"|"command_palette"`), `target?: "any"|"selection"|"own_elements"`, `element_types?`, `icon_asset?`, `ui_icon?`, `shortcut_hint?`, `destructive?`.
 - `[world_subscriptions]`: `element_kinds?` (`<= 16` slugs: `"sticky_note"|"text"|"shape"|"mindmap"|"url"|"frame"|"checklist"|"kanban"|"table"|"plugin"|"element"|"*"`), `selection?`, `connectors?`, `board_switched?`, `theme_changed?`, `viewport_changed?`, `layers_changed?`, `plugin_messages?`.
 
 ---
@@ -401,26 +401,171 @@ A plugin exports `memory`, `singularity_abi_version`, `singularity_alloc`, and `
 - **Importers (`on_import_file`)**: input `{ importer_id, file_name, extension, mime_type?, content_utf8?, content_base64?, world_x, world_y }`. Ops use **absolute world coordinates**; returning `handled: false` or error falls back natively.
 - **URL unfurlers (`on_unfurl_url`)**: input `{ unfurler_id, url, domain, world_x, world_y }`; returns `{ handled, undo_label?, ops?, error? }`. Ops use **absolute world coordinates**; returning `handled: false` or error falls back natively.
 - **Exporters (`on_export_board`)**: input `{ exporter_id, board_title, elements: [{ element_id, kind, title, text, x, y, w, h }], connectors?, workspace_boards? }` (`workspace_boards` only with `BoardReadScope::Workspace`); returns `{ ok, filename?, mime_type?, content_utf8?, content_base64?, error? }`.
-- **Dynamic MCP tools (`on_mcp_tool_call`)**: input `{ tool_id, args, board_title?, selected_elements? }`. Exposed as `plugin__<plugin_slug>__<tool_slug>` while desktop Singularity is running. Output fields are **`result_json`** and **`board_ops`** (not `result` / `ops`).
+- **Dynamic MCP tools (`on_mcp_tool_call`)**: input `{ tool_id, args, board_title?, selected_elements? }`. Exposed as `plugin__<plugin_slug>__<tool_slug>` while desktop Singularity is running. Output (`PluginMcpToolCallOutcome`) supports `{ ok, result_json?, error?, undo_label?, board_ops?, open_panel_id?, focus_element_id?, notice?, host_requests? }` (note **`result_json`** and **`board_ops`**, not `result` / `ops`). `host_requests` (`<= 32`) execute under the plugin's granted capabilities; replies route to `open_panel_id` when a valid HUD panel is opened, or to `on_host_event` otherwise. Non-null `result_json` is returned verbatim; when `result_json` is omitted/null, the host returns `{ ok: true, opened_panel_id?, focused_element_id?, notice?, host_requests_dispatched? }`.
+- **Automatic MCP feature discovery & reuse (`list_plugins` / `use_plugin`)**: Even without declaring `[[mcp_tools]]`, once a plugin is enabled (and its capabilities granted), live desktop MCP agents automatically discover all of its declared `elements` (`description`, `default_size`, `min_size`, `default_state`, `state_schema`, `schema_version`, `ports`, `rotatable`, `connectable`), `actions`, `exporters`, `importers` (`format_hint`), `url_unfurlers` (`path_hint`), `hud_panels`, `canvas_tools`, and validated `mcp_tools` via `list_plugins` (`singularity://plugins`) and `get_capabilities` (`active_plugins`). Creating `kind: "plugin"` elements live auto-hydrates manifest defaults (merging top-level keys of `plugin_state_json` into `default_state`), enforces declared `state_schema` on `create_elements`, `apply_board_plan`, and `update_elements`, and auto-syncs reactive connector ports; `use_plugin` invokes `trigger_action`, `run_exporter`, `import_file`, `unfurl_url`, `open_panel`/`close_panel`, and `activate_tool`/`deactivate_tool` under the plugin's granted capabilities and the default-closed `SINGULARITY_AGENT_ALLOWED_DIR` sandbox.
 - **Declarative actions (`on_action_triggered`)**: input `{ action_id, surface, world_x, world_y, target_element_id?, selected_elements? }`. Surface on Element Toolbar, Context Menu, Radial Menu, and Command Palette (`Ctrl+K`).
 - **Subscriptions (`on_element_changed`, `on_selection_changed`, `on_connector_changed`, `on_host_event`)**: inputs `{ board_id, changes: [{ element_id, change: "upserted"|"moved"|"removed", kind, text?, x, y, w, h }] }`, `{ board_id, selected }`, `{ board_id, connectors }`, and `PluginHostLifecycleEvent` (`board_switched`, `theme_changed`, `viewport_changed`, `layers_changed`, `plugin_message`, `host_reply`). Re-entrancy depth `<= 2`; `viewport_changed` debounced `200 ms`.
 - **Migrations (`on_state_migrate`)**: fires lazily when persisted `schema_version < decl.schema_version`.
 
 ---
 
-## 7. Userland SDKs, CLI & Draft 2020-12 JSON Schemas
+## 7. Making Your Plugin AI-Agent & MCP-Ready
 
-- **Rust SDK (`sdk/rust` — `singularity-plugin-sdk` v2.0.0)**: zero external deps, `export_plugin!` / `export_plugin_stateful!`, `kernel::*` builders (`SceneBuilder`, `HudHeaderAction`, `KernelLayerBuilder`, `FloatingLayerBuilder`, `HitRegionBuilder`, `ScenePatchBuilder`, `ShdlWriter`, `encode_shfe`), typed protocol specs (`UiPanelAnchor`, `HudAudioSource`, `MeasureTextItem`, `HudShaderRegisterSpec`, `HudShaderUniformUpdate`, `SurfacePatch`, `TextStylePatch`, `ElementCaps`, `FallbackSummary`, `CreateElementKind`, `Connector*`, `SHAPE_KINDS`, `ToolOutcomeBuilder`, `ToolPreviewShape`), `SpsfWriter` (`2048×2048`), and forkable userland `ui::*` kit (`VirtualList`, `DataTable`, `SplitDock`, `Combobox`, `ContextMenu`, `MenuBar`, `RadialPieMenu`, `CodeEditor`, `NumberScrubber`, `ColorWheel`, `Modal`).
+Live MCP agents **never** install, enable, disable, or change plugin permissions/secrets — they strictly discover and **use** already-enabled plugins through `list_plugins` (`singularity://plugins`), `create_elements`/`apply_board_plan`/`update_elements`, `use_plugin`, and dynamic `plugin__<plugin_slug>__<tool_slug>` tools.
+
+### Checklist for AI-Friendly Plugins
+- **Describe every surface** (`description` `<= 512 B`): Always fill top-level `description` plus `description` on every `[[elements]]`, `[[actions]]`, `[[importers]]`, `[[exporters]]`, `[[url_unfurlers]]`, `[[hud_panels]]`, and `[[canvas_tools]]` entry so agents never guess from short UI labels alone.
+- **Pair `[elements.default_state]` with `[elements.state_schema]`**: Provide a valid sample `default_state` and a strict JSON Schema `state_schema` (`<= 16 KiB`, `additionalProperties = false`, explicit enums/ranges/`items`). The host validates `default_state` at load and rejects invalid `plugin_state_json` on live `create_elements`, `apply_board_plan`, and `update_elements`.
+- **Tolerate direct state writes in `on_element_render`**: MCP writes `plugin_state_json` directly without firing `on_element_event`, so render deterministically from `state` (with safe defaults for optional keys) and keep `fallback` (`title`, `subtitle`, `searchable_text`) accurate whenever your plugin mutates state so `get_outline`, `query_elements`, and `audit_layout` stay informative.
+- **Document importer syntax & unfurler paths**: Set `format_hint` (`<= 512 B`) on `[[importers]]` (e.g., expected header/columns or syntax for `content_utf8`) and `path_hint` (`<= 256 B`) on `[[url_unfurlers]]` (e.g., `"/{owner}/{repo}/issues/{number}"`).
+- **Make `[[actions]]` headless-friendly**: Set `target` (`"any"|"selection"|"own_elements"`), `element_types`, and `destructive` accurately, and return a clear `notice` summarizing what changed when invoked via `use_plugin`.
+- **When to add `[[mcp_tools]]`**: Add explicit `[[mcp_tools]]` whenever a feature takes custom arguments, lives primarily inside a `[[hud_panels]]` overlay, uses `storage.kv`/`cloud.files`/`net.http`, or wraps a pointer-driven `[[canvas_tools]]` workflow. Keep canonical names `plugin__<plugin_slug>__<tool_slug>` within **64 bytes**. Return `open_panel_id`, `focus_element_id`, `notice`, and capability-gated `host_requests` directly from `on_mcp_tool_call` (remember `host_requests` execute under granted capabilities only, and replies go to `open_panel_id` or `on_host_event`).
+
+### Complete AI-Ready Manifest + Rust & JS Example
+
+`manifest.toml` *(scalars always precede tables/arrays-of-tables)*:
+```toml
+id = "com.example.chart"
+name = "Series Chart"
+version = "1.0.0"
+description = "Bar/line chart elements with CSV import and MCP plotting tool."
+
+[api_version]
+major = 2
+minor = 0
+patch = 0
+
+[[capabilities]]
+capability = "board_read"
+scope = "selection"
+
+[[capabilities]]
+capability = "board_write"
+
+[[capabilities]]
+capability = "hud_panel"
+max_panels = 1
+
+[[capabilities]]
+capability = "storage_kv"
+quota_bytes = 1048576
+
+[[capabilities]]
+capability = "mcp_tools"
+tool_ids = ["plot"]
+
+[[elements]]
+element_type = "chart"
+label = "Chart"
+description = "Plots numeric series as bars or a line."
+default_size = [320.0, 200.0]
+
+[elements.default_state]
+mode = "bars"
+values = [10.0, 25.0, 18.0]
+
+[elements.state_schema]
+type = "object"
+additionalProperties = false
+required = ["mode", "values"]
+
+[elements.state_schema.properties.mode]
+type = "string"
+enum = ["bars", "line"]
+
+[elements.state_schema.properties.values]
+type = "array"
+maxItems = 64
+[elements.state_schema.properties.values.items]
+type = "number"
+
+[[importers]]
+importer_id = "series"
+label = "Series CSV"
+description = "Creates a chart element from CSV rows."
+format_hint = "Comma-separated numeric values, optionally prefixed with a header row."
+extensions = ["csv"]
+mime_types = ["text/csv"]
+
+[[hud_panels]]
+panel_id = "inspector"
+title = "Chart Inspector"
+description = "Configures chart mode and saved presets."
+default_size = [320.0, 360.0]
+
+[[mcp_tools]]
+tool_id = "plot"
+description = "Creates a chart element, saves the mode to KV, and opens the inspector."
+read_only = false
+destructive = false
+
+[mcp_tools.input_schema]
+type = "object"
+additionalProperties = false
+required = ["mode", "values"]
+
+[mcp_tools.input_schema.properties.mode]
+type = "string"
+enum = ["bars", "line"]
+
+[mcp_tools.input_schema.properties.values]
+type = "array"
+items = { type = "number" }
+```
+
+Rust (`singularity-plugin-sdk` v2.0.0 — `McpToolOutcomeBuilder` / `ActionOutcomeBuilder`):
+```rust
+use singularity_plugin_sdk::{ActionOutcomeBuilder, HostRequest, McpToolOutcomeBuilder};
+
+fn handle_mcp(_req_json: &[u8]) -> Vec<u8> {
+    let mut out = McpToolOutcomeBuilder::ok();
+    out.result_json_raw(r#"{"plotted":true}"#)
+        .undo_label("Plot Series")
+        .open_panel("inspector")
+        .notice("Plotted series and opened inspector")
+        .host_request_raw(&HostRequest::kv_set(Some(1), "last_mode", "bars"));
+    out.finish()
+}
+
+fn handle_action() -> Vec<u8> {
+    let mut out = ActionOutcomeBuilder::handled(true);
+    out.open_panel("inspector").notice("Inspector opened");
+    out.finish()
+}
+```
+
+QuickJS / JS (`@singularity/plugin-sdk` v2.0.0):
+```js
+const { HostReq } = SingularitySDK;
+definePlugin({
+  onMcpToolCall(req) {
+    const mode = req.args.mode === "line" ? "line" : "bars";
+    return {
+      ok: true,
+      result_json: { plotted: true, mode },
+      open_panel_id: "inspector",
+      notice: `Plotted ${mode} chart`,
+      host_requests: [HostReq.kvSet("last_mode", mode, 1)],
+    };
+  },
+});
+```
+
+---
+
+## 8. Userland SDKs, CLI & Draft 2020-12 JSON Schemas
+
+- **Rust SDK (`sdk/rust` — `singularity-plugin-sdk` v2.0.0)**: zero external deps, `export_plugin!` / `export_plugin_stateful!`, `kernel::*` builders (`SceneBuilder`, `HudHeaderAction`, `KernelLayerBuilder`, `FloatingLayerBuilder`, `HitRegionBuilder`, `ScenePatchBuilder`, `ShdlWriter`, `encode_shfe`), typed protocol specs (`UiPanelAnchor`, `HudAudioSource`, `MeasureTextItem`, `HudShaderRegisterSpec`, `HudShaderUniformUpdate`, `SurfacePatch`, `TextStylePatch`, `ElementCaps`, `FallbackSummary`, `CreateElementKind`, `Connector*`, `SHAPE_KINDS`, `ToolOutcomeBuilder`, `ToolPreviewShape`, `ActionOutcomeBuilder`, `McpToolOutcomeBuilder`), `SpsfWriter` (`2048×2048`), and forkable userland `ui::*` kit (`VirtualList`, `DataTable`, `SplitDock`, `Combobox`, `ContextMenu`, `MenuBar`, `RadialPieMenu`, `CodeEditor`, `NumberScrubber`, `ColorWheel`, `Modal`).
 - **Rust `egui` Guest (`sdk/rust/egui-guest` — `singularity-egui-guest` v2.0.0)**: runs upstream `egui = "=0.38.0"` inside guest WASM (`EguiGuest::new()`, `handle_panel_event`, `render_drawlist`, `render_surface`). Declare `render_pixel_surface` `2048×2048`.
-- **JS / TS SDK (`sdk/js` — `@singularity/plugin-sdk` v2.0.0)**: global `SingularitySDK` & ESM `@singularity/plugin-sdk` (`+ /ui`), complete typed `.d.ts` declarations (`singularity-plugin-sdk.d.ts` and standalone `singularity-plugin-global.d.ts`), `HudCanvas2D`, JSX `h()`, `createSignal`, lazy `spdl`/`spsf`/`hud_ext`/`host_req`/`board_op`/`canvas2d`/4-chunk `UI` kit (`Hud`, `ShdlBuilder`, `encodeShfeFrame` eager). Runs on the shared QuickJS-in-WASM sidecar.
-- **Draft 2020-12 JSON Schemas**: `sdk/schemas/manifest.schema.json` and `sdk/schemas/hud-scene.schema.json` cover every manifest section, capability, `UiPanelAnchor`, layer kind, inline `DrawCommand`, `KernelTextureRef`, `HudShaderRegisterSpec`/`Update`, `HudAudioSource`, `MeasureTextItem`, `PluginBoardOp` sub-objects, `ScenePatchOp` (18), `HostRequest` (51), and `#/$defs/PluginToolOutcome`.
+- **JS / TS SDK (`sdk/js` — `@singularity/plugin-sdk` v2.0.0)**: global `SingularitySDK` & ESM `@singularity/plugin-sdk` (`+ /ui`), complete typed `.d.ts` declarations (`singularity-plugin-sdk.d.ts` and standalone `singularity-plugin-global.d.ts` incl. typed `onActionTriggered` / `onMcpToolCall` / `onImportFile` / `onExportBoard` / `onUnfurlUrl`), `HudCanvas2D`, JSX `h()`, `createSignal`, lazy `spdl`/`spsf`/`hud_ext`/`host_req`/`board_op`/`canvas2d`/4-chunk `UI` kit (`Hud`, `ShdlBuilder`, `encodeShfeFrame` eager). Runs on the shared QuickJS-in-WASM sidecar.
+- **Draft 2020-12 JSON Schemas**: `sdk/schemas/manifest.schema.json` and `sdk/schemas/hud-scene.schema.json` cover every manifest section (incl. `description`, `state_schema`, `format_hint`, `path_hint`), capability, `UiPanelAnchor`, layer kind, inline `DrawCommand`, `KernelTextureRef`, `HudShaderRegisterSpec`/`Update`, `HudAudioSource`, `MeasureTextItem`, `PluginBoardOp` sub-objects, `ScenePatchOp` (18), `HostRequest` (51), `#/$defs/PluginToolOutcome`, `#/$defs/PluginActionOutcome`, and `#/$defs/PluginMcpToolCallOutcome`.
 - **Local vs. Host Verification Boundary**:
   - *In Vault / standalone repos (zero host source)*: `wasm32-unknown-unknown` build, `cargo clippy` / `cargo fmt` / `cargo test` (unit-testing state machines and generated `SPDL`/`SHDL`/`SHFE`/JSON), JS syntax (`node --check`), JSON Schema validation against `sdk/schemas/*.schema.json`, and `.splugin` packaging + capability/manifest validation via `vault-builder`.
   - *With Singularity desktop binary / `singularity-plugin` CLI*: `singularity-plugin` (12 subcommands: `new`, `schema`, `build`, `pack`, `validate`, `inspect`, `test` for `Wasmtime` & `Wasmi`, `keygen`, `sign`, `verify`, `install`, `hot-reload`) is shipped separately from the Vault repo; final visual/runtime verification happens by installing the `.splugin` in Singularity and inspecting **Plugin Diagnostics** / **Kernel Inspector**.
 
 ---
 
-## 8. Source-Free Quickstarts (`api_version = 2.0.0`)
+## 9. Source-Free Quickstarts (`api_version = 2.0.0`)
 
 ### Path A — QuickJS / JS Plugin (Zero Rust Toolchain Needed)
 
@@ -640,7 +785,7 @@ python3 -c "import zipfile; z=zipfile.ZipFile('hello-wasm.splugin','w',zipfile.Z
 
 ---
 
-## 9. Publishing to the Official Plugin Vault
+## 10. Publishing to the Official Plugin Vault
 
 - **Repository**: `https://github.com/hijacked-studio/Singularity-Plugins`
 - **Live CDN**: `https://hijacked-studio.github.io/Singularity-Plugins/` *(case-sensitive)*
@@ -659,7 +804,7 @@ python3 -c "import zipfile; z=zipfile.ZipFile('hello-wasm.splugin','w',zipfile.Z
 
 ---
 
-## 10. Performance, Diagnostics & Common Validation Errors
+## 11. Performance, Diagnostics & Common Validation Errors
 
 - Keep `on_element_render` pure and fast (`< 0.5 ms`), set `lod_min_screen_px >= 32.0`, and prefer `ThemeTokenId` (`0..=7`).
 - Open **Settings → Plugins → Diagnostics** (or right-click element → **Plugin Diagnostics**) for backend, memory vs limit, calls, crash count, scrubbed logs (last **64**), and the **Kernel Inspector**.

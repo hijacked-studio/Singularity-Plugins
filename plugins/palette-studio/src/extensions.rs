@@ -1,8 +1,8 @@
 //! Declarative board actions and CSS tokens exporter.
 
 use singularity_plugin_sdk::{
-    JsonWriter, json_array_elements, json_extract_f32, json_extract_raw, json_extract_str,
-    json_extract_str_unescaped,
+    ActionOutcomeBuilder, JsonWriter, json_array_elements, json_extract_f32, json_extract_raw,
+    json_extract_str, json_extract_str_unescaped,
 };
 
 use crate::board_ops::{
@@ -124,19 +124,16 @@ fn write_action_outcome(
     open_panel: Option<&str>,
     notice: &str,
 ) -> Vec<u8> {
-    let mut w = JsonWriter::new();
-    w.begin_object().field_bool("handled", true);
+    let mut out = ActionOutcomeBuilder::handled(true);
     if !ops.is_empty() {
-        w.field_str("undo_label", undo_label)
-            .begin_field_array("ops");
+        out.undo_label(undo_label);
         for op in ops {
-            w.val_raw(op);
+            out.op_raw(op);
         }
-        w.end_array();
     }
     if let Some(pid) = open_panel {
-        w.field_str("open_panel_id", pid);
+        out.open_panel(pid);
     }
-    w.field_str("notice", notice).end_object();
-    w.finish_bytes()
+    out.notice(notice);
+    out.finish()
 }

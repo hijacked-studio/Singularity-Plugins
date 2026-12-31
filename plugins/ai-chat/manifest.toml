@@ -1,7 +1,7 @@
 id = "com.singularity.ai-chat"
 name = "AI Chat"
-version = "2.0.0"
-description = "Bring-your-own-key AI chat assistant supporting major cloud & local LLM providers with autonomous Singularity board management."
+version = "2.1.0"
+description = "Bring-your-own-key AI chat assistant supporting major cloud & local LLM providers with autonomous Singularity board management and MCP status/thread/config tools."
 
 [api_version]
 major = 2
@@ -82,9 +82,14 @@ quota_bytes = 67108864
 [[capabilities]]
 capability = "audio_output"
 
+[[capabilities]]
+capability = "mcp_tools"
+tool_ids = ["get_status", "read_thread", "configure"]
+
 [[hud_panels]]
 panel_id = "main"
 title = "AI Chat"
+description = "Floating BYOK AI chat assistant panel supporting 16 cloud LLM providers and local loopback servers (Ollama, LM Studio, generic OpenAI-compatible) with threads, board tools, and media generation."
 ui_icon = "sparkles"
 default_shortcut = "Alt+Shift+A"
 default_size = [420.0, 620.0]
@@ -101,6 +106,7 @@ default_anchor = "top_right"
 [[actions]]
 action_id = "ask-about-selection"
 label = "Ask AI about Selection"
+description = "Attaches the currently selected board elements as context inside AI Chat and opens the AI Chat HUD panel."
 surfaces = ["context_menu", "command_palette"]
 target = "selection"
 ui_icon = "sparkles"
@@ -108,9 +114,96 @@ ui_icon = "sparkles"
 [[actions]]
 action_id = "open-ai-chat"
 label = "Open AI Chat"
+description = "Opens the floating AI Chat HUD panel."
 surfaces = ["command_palette"]
 target = "any"
 ui_icon = "chat"
+
+[[mcp_tools]]
+tool_id = "get_status"
+description = "Inspect AI Chat's non-secret runtime status: active provider and model, local loopback port, whether a key slot is configured (boolean only, never returns keys), board-tools flag, busy state, and thread summaries."
+read_only = true
+destructive = false
+
+[mcp_tools.input_schema]
+type = "object"
+additionalProperties = false
+
+[mcp_tools.input_schema.properties]
+
+[[mcp_tools]]
+tool_id = "read_thread"
+description = "Read recent messages (role, text, error flag, media count) from the active AI Chat thread or a specified thread_id."
+read_only = true
+destructive = false
+
+[mcp_tools.input_schema]
+type = "object"
+additionalProperties = false
+
+[mcp_tools.input_schema.properties.thread_id]
+type = "integer"
+minimum = 1
+description = "Optional thread ID to read. Defaults to the currently active thread."
+
+[mcp_tools.input_schema.properties.max_messages]
+type = "integer"
+minimum = 1
+maximum = 100
+description = "Maximum number of most-recent messages to return (default 25)."
+
+[[mcp_tools]]
+tool_id = "configure"
+description = "Update non-secret AI Chat settings (provider, model, local port, board tools toggle, system prompt), create or switch threads, pre-fill a composer draft, or open the AI Chat HUD panel."
+read_only = false
+destructive = false
+
+[mcp_tools.input_schema]
+type = "object"
+additionalProperties = false
+
+[mcp_tools.input_schema.properties.provider_id]
+type = "string"
+enum = ["openai", "anthropic", "gemini", "openrouter", "xai", "deepseek", "groq", "mistral", "together", "fireworks", "perplexity", "cerebras", "moonshot", "cohere", "nvidia", "github", "ollama", "lmstudio", "local"]
+description = "LLM provider or local server preset ID."
+
+[mcp_tools.input_schema.properties.model]
+type = "string"
+minLength = 1
+maxLength = 128
+description = "Model identifier to select for the active provider."
+
+[mcp_tools.input_schema.properties.local_port]
+type = "integer"
+enum = [11434, 1234, 8000, 8080, 4000, 3000, 1337, 5001, 8081]
+description = "Allowed loopback port for local LLM servers."
+
+[mcp_tools.input_schema.properties.board_tools_enabled]
+type = "boolean"
+description = "Enable or disable autonomous Singularity board tool calls inside AI Chat."
+
+[mcp_tools.input_schema.properties.custom_system_prompt]
+type = "string"
+maxLength = 4000
+description = "Custom system prompt prepended to AI Chat conversations (up to 4000 chars)."
+
+[mcp_tools.input_schema.properties.new_thread]
+type = "boolean"
+description = "When true, creates and activates a fresh chat thread."
+
+[mcp_tools.input_schema.properties.active_thread_id]
+type = "integer"
+minimum = 1
+description = "Optional existing thread ID to activate (ignored if new_thread is true)."
+
+[mcp_tools.input_schema.properties.composer_draft]
+type = "string"
+maxLength = 4000
+description = "Pre-fills the composer input draft for the user without sending it."
+
+[mcp_tools.input_schema.properties.open_panel]
+type = "boolean"
+description = "When true, opens the AI Chat HUD panel."
 
 [world_subscriptions]
 selection = true

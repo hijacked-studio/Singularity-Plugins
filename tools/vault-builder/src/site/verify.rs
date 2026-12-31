@@ -201,6 +201,7 @@ pub(crate) fn pr_audit(
     if reg.plugins.is_empty() {
         md.push_str("| _No plugins registered yet._ | — | — | — | — | — |\n");
     }
+    let mut readiness_rows = Vec::new();
     for entry in &reg.plugins {
         for rel in &entry.releases {
             let src = checkout_source(repo_root, rel, work_dir)?;
@@ -239,8 +240,14 @@ pub(crate) fn pr_audit(
                 manifest.api_version.patch,
                 archive.len(),
             );
+            readiness_rows.push(super::mcp_audit::summarize_manifest(
+                &entry.id,
+                &rel.version,
+                &manifest,
+            ));
         }
     }
+    super::mcp_audit::append_mcp_readiness_section(&mut md, &readiness_rows);
     remove_dir_if_exists(work_dir)?;
     if let Some(parent) = out_md.parent()
         && !parent.as_os_str().is_empty()

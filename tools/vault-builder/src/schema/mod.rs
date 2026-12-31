@@ -1,5 +1,7 @@
 mod capability;
 mod manifest_check;
+mod manifest_schema;
+mod manifest_surfaces;
 mod registry;
 mod wire;
 
