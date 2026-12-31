@@ -35,6 +35,7 @@ fn splugin_pack_sign_verify_and_tamper_rejection() {
 id = "com.singularity.demo"
 name = "Demo"
 version = "1.0.0"
+description = "Demo plugin."
 script_entry = "plugin.js"
 [api_version]
 major = 2
@@ -164,8 +165,8 @@ fn seed_multi_release_fixture(
 
     let mut assets = BTreeMap::new();
     assets.insert("plugin.js".to_owned(), b"definePlugin({});".to_vec());
-    let m100 = b"id = \"com.example.multi\"\nname = \"Multi\"\nversion = \"1.0.0\"\nscript_entry = \"plugin.js\"\n[api_version]\nmajor = 2\nminor = 0\npatch = 0\n[[actions]]\naction_id = \"act\"\nlabel = \"Act\"\nsurfaces = [\"command_palette\"]\n";
-    let m110 = b"id = \"com.example.multi\"\nname = \"Multi\"\nversion = \"1.1.0\"\nscript_entry = \"plugin.js\"\n[api_version]\nmajor = 2\nminor = 0\npatch = 0\n[[hud_panels]]\npanel_id = \"panel\"\ntitle = \"Panel\"\n[[actions]]\naction_id = \"act\"\nlabel = \"Act\"\nsurfaces = [\"command_palette\"]\n";
+    let m100 = b"id = \"com.example.multi\"\nname = \"Multi\"\nversion = \"1.0.0\"\ndescription = \"Multi release fixture.\"\nscript_entry = \"plugin.js\"\n[api_version]\nmajor = 2\nminor = 0\npatch = 0\n[[actions]]\naction_id = \"act\"\nlabel = \"Act\"\ndescription = \"Runs demo action.\"\nsurfaces = [\"command_palette\"]\n";
+    let m110 = b"id = \"com.example.multi\"\nname = \"Multi\"\nversion = \"1.1.0\"\ndescription = \"Multi release fixture.\"\nscript_entry = \"plugin.js\"\n[api_version]\nmajor = 2\nminor = 0\npatch = 0\n[[hud_panels]]\npanel_id = \"panel\"\ntitle = \"Panel\"\ndescription = \"Demo HUD panel.\"\n[[actions]]\naction_id = \"act\"\nlabel = \"Act\"\ndescription = \"Runs demo action.\"\nsurfaces = [\"command_palette\"]\n";
     std::fs::write(
         pkg_dir.join("1.0.0.splugin"),
         pack_zip(m100, &[], &assets, Some(sk_bytes)).expect("pack 1.0.0"),
@@ -217,6 +218,7 @@ fn splugin_rejects_dual_entrypoint_missing_and_invalid_utf8_script() {
 id = "com.example.js"
 name = "JS"
 version = "1.0.0"
+description = "JS validation fixture."
 script_entry = "plugin.js"
 [api_version]
 major = 2
@@ -268,7 +270,7 @@ fn manifest_validation_rejects_bad_api_caps_and_forbidden_headers() {
 
     let base = |major: u16, minor: u16, cap: &str| -> String {
         format!(
-            "id = \"com.example.cap\"\nname = \"Cap\"\nversion = \"1.0.0\"\n[api_version]\nmajor = {major}\nminor = {minor}\npatch = 0\n{cap}"
+            "id = \"com.example.cap\"\nname = \"Cap\"\nversion = \"1.0.0\"\ndescription = \"Cap test.\"\n[api_version]\nmajor = {major}\nminor = {minor}\npatch = 0\n{cap}"
         )
     };
     for (maj, min) in [(0, 3), (0, 4), (1, 0)] {
@@ -312,7 +314,7 @@ fn capability_previews_truncate_safely_within_256_bytes() {
 
     let domains: Vec<String> = (0..30).map(|i| format!("\"d{i}.example.com\"")).collect();
     let raw = format!(
-        "id = \"com.example.many\"\nname = \"Many\"\nversion = \"1.0.0\"\n[api_version]\nmajor = 2\nminor = 0\npatch = 0\n[[capabilities]]\ncapability = \"net_http\"\nallowed_domains = [{}]\n",
+        "id = \"com.example.many\"\nname = \"Many\"\nversion = \"1.0.0\"\ndescription = \"Many domains fixture.\"\n[api_version]\nmajor = 2\nminor = 0\npatch = 0\n[[capabilities]]\ncapability = \"net_http\"\nallowed_domains = [{}]\n",
         domains.join(", ")
     );
     let m: PluginManifest = toml::from_str(&raw).expect("parse manifest");

@@ -65,6 +65,7 @@ mod tests {
     const SAMPLE_MANIFEST: &str = r#"id = "com.singularity.demo"
 name = "Demo"
 version = "1.0.0"
+description = "Demo plugin for dev mode tests."
 capabilities = []
 
 [api_version]
@@ -75,10 +76,12 @@ patch = 0
 [[hud_panels]]
 panel_id = "demo"
 title = "Demo"
+description = "Demo HUD panel."
 
 [[actions]]
 action_id = "open_demo"
 label = "Open Demo"
+description = "Opens the demo panel."
 surfaces = ["command_palette"]
 "#;
 

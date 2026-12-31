@@ -1,4 +1,4 @@
-//! Informational AI / MCP readiness summary appended to `vault-builder pr-audit` reports.
+//! AI / MCP readiness summary appended to `vault-builder pr-audit` reports.
 
 use std::fmt::Write as _;
 
@@ -158,6 +158,6 @@ fn format_status(row: &McpReadinessRow) -> String {
             "Ready (MCP tools)".to_owned()
         }
     } else {
-        format!("Needs attention: {}", warnings.join(", "))
+        format!("Incomplete: {}", warnings.join(", "))
     }
 }

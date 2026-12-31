@@ -33,19 +33,20 @@ fn validate_elements(elements: &[toml::Value]) -> Result<(), String> {
         let tbl = as_table(entry, "element")?;
         let id = req_id(tbl, "element_type", "element")?;
         req_non_empty(tbl, "label", &format!("element '{id}' label"))?;
-        opt_decl_text(
+        req_decl_text(
             tbl,
             "description",
             "element.description",
             MAX_DECL_DESCRIPTION_BYTES,
         )?;
-        if let Some(schema_toml) = tbl.get("state_schema") {
-            let schema = toml_to_json(schema_toml, "element.state_schema")?;
-            validate_element_state_schema(&schema)?;
-            if let Some(default_toml) = tbl.get("default_state") {
-                let default_val = toml_to_json(default_toml, "element.default_state")?;
-                validate_instance("element state", &schema, &default_val, "$", 0)?;
-            }
+        let schema_toml = tbl
+            .get("state_schema")
+            .ok_or_else(|| format!("element '{id}' missing required state_schema"))?;
+        let schema = toml_to_json(schema_toml, "element.state_schema")?;
+        validate_element_state_schema(&schema)?;
+        if let Some(default_toml) = tbl.get("default_state") {
+            let default_val = toml_to_json(default_toml, "element.default_state")?;
+            validate_instance("element state", &schema, &default_val, "$", 0)?;
         }
         if !ids.insert(id.to_owned()) {
             return Err(format!("duplicate element_type '{id}'"));
@@ -60,7 +61,7 @@ fn validate_hud_panels(panels: &[toml::Value]) -> Result<(), String> {
         let tbl = as_table(entry, "hud_panel")?;
         let id = req_id(tbl, "panel_id", "hud_panel")?;
         req_non_empty(tbl, "title", &format!("hud_panel '{id}' title"))?;
-        opt_decl_text(
+        req_decl_text(
             tbl,
             "description",
             "hud_panel.description",
@@ -79,7 +80,7 @@ fn validate_canvas_tools(tools: &[toml::Value]) -> Result<(), String> {
         let tbl = as_table(entry, "canvas_tool")?;
         let id = req_id(tbl, "tool_id", "canvas_tool")?;
         req_non_empty(tbl, "label", &format!("canvas_tool '{id}' label"))?;
-        opt_decl_text(
+        req_decl_text(
             tbl,
             "description",
             "canvas_tool.description",
@@ -98,13 +99,13 @@ fn validate_importers(importers: &[toml::Value]) -> Result<(), String> {
         let tbl = as_table(entry, "importer")?;
         let id = req_id(tbl, "importer_id", "importer")?;
         req_non_empty(tbl, "label", &format!("importer '{id}' label"))?;
-        opt_decl_text(
+        req_decl_text(
             tbl,
             "description",
             "importer.description",
             MAX_DECL_DESCRIPTION_BYTES,
         )?;
-        opt_decl_text(
+        req_decl_text(
             tbl,
             "format_hint",
             "importer.format_hint",
@@ -124,7 +125,7 @@ fn validate_exporters(exporters: &[toml::Value]) -> Result<(), String> {
         let id = req_id(tbl, "exporter_id", "exporter")?;
         req_non_empty(tbl, "label", &format!("exporter '{id}' label"))?;
         req_non_empty(tbl, "mime_type", &format!("exporter '{id}' mime_type"))?;
-        opt_decl_text(
+        req_decl_text(
             tbl,
             "description",
             "exporter.description",
@@ -143,13 +144,13 @@ fn validate_url_unfurlers(unfurlers: &[toml::Value]) -> Result<(), String> {
         let tbl = as_table(entry, "url_unfurler")?;
         let id = req_id(tbl, "unfurler_id", "url_unfurler")?;
         req_non_empty(tbl, "label", &format!("url_unfurler '{id}' label"))?;
-        opt_decl_text(
+        req_decl_text(
             tbl,
             "description",
             "url_unfurler.description",
             MAX_DECL_DESCRIPTION_BYTES,
         )?;
-        opt_decl_text(
+        req_decl_text(
             tbl,
             "path_hint",
             "url_unfurler.path_hint",
@@ -171,7 +172,7 @@ fn validate_actions(actions: &[toml::Value]) -> Result<(), String> {
         if label.len() > 64 {
             return Err(format!("action '{id}' label must be 1..=64 bytes"));
         }
-        opt_decl_text(
+        req_decl_text(
             tbl,
             "description",
             "action.description",
@@ -268,15 +269,13 @@ fn req_non_empty<'a>(
     Ok(s)
 }
 
-fn opt_decl_text(
+fn req_decl_text(
     tbl: &toml::map::Map<String, toml::Value>,
     key: &str,
     field: &str,
     max_bytes: usize,
 ) -> Result<(), String> {
-    let Some(val) = tbl.get(key) else {
-        return Ok(());
-    };
+    let val = tbl.get(key).ok_or_else(|| format!("{field} is required"))?;
     let s = val
         .as_str()
         .ok_or_else(|| format!("{field} must be a string"))?;

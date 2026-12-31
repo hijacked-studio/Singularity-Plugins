@@ -8,6 +8,7 @@ fn manifest_validation_accepts_v2_hero_surface_blob_and_audio() {
 id = "com.example.kernel"
 name = "Kernel"
 version = "1.0.0"
+description = "UI Kernel test plugin."
 [api_version]
 major = 2
 minor = 0
@@ -49,7 +50,7 @@ capability = "audio_output"
 fn manifest_validation_rejects_bad_api_versions_and_caps() {
     let mk = |major: u16, minor: u16, cap: &str| {
         format!(
-            "id = \"com.example.v2\"\nname = \"V2\"\nversion = \"1.0.0\"\n[api_version]\nmajor = {major}\nminor = {minor}\npatch = 0\n{cap}"
+            "id = \"com.example.v2\"\nname = \"V2\"\nversion = \"1.0.0\"\ndescription = \"Version test.\"\n[api_version]\nmajor = {major}\nminor = {minor}\npatch = 0\n{cap}"
         )
     };
     for (maj, min) in [(0, 3), (0, 4), (0, 5), (1, 0), (2, 1), (3, 0)] {
@@ -77,6 +78,7 @@ fn manifest_validation_accepts_surface_hints_state_schema_and_mcp_tools() {
 id = "com.example.ai"
 name = "AI Ready"
 version = "1.0.0"
+description = "Self-describing AI-ready plugin."
 [api_version]
 major = 2
 minor = 0
@@ -136,27 +138,45 @@ maxLength = 128
 
 #[test]
 fn manifest_validation_rejects_bad_surface_hints_and_mcp_schemas() {
-    let base = "id = \"com.example.bad\"\nname = \"Bad\"\nversion = \"1.0.0\"\n[api_version]\nmajor = 2\nminor = 0\npatch = 0\n";
+    let base = "id = \"com.example.bad\"\nname = \"Bad\"\nversion = \"1.0.0\"\ndescription = \"Invalid metadata test.\"\n[api_version]\nmajor = 2\nminor = 0\npatch = 0\n";
+    let no_desc_base = "id = \"com.example.bad\"\nname = \"Bad\"\nversion = \"1.0.0\"\n[api_version]\nmajor = 2\nminor = 0\npatch = 0\n";
     let long_desc = "a".repeat(513);
     let long_hint = "p".repeat(257);
     let cases = [
+        no_desc_base.to_owned(),
+        format!("{base}[[hud_panels]]\npanel_id = \"main\"\ntitle = \"Main\"\n"),
         format!(
             "{base}[[hud_panels]]\npanel_id = \"main\"\ntitle = \"Main\"\ndescription = \"   \"\n"
         ),
         format!(
             "{base}[[hud_panels]]\npanel_id = \"main\"\ntitle = \"Main\"\ndescription = \"{long_desc}\"\n"
         ),
+        format!("{base}[[elements]]\nelement_type = \"c\"\nlabel = \"C\"\n"),
         format!(
-            "{base}[[url_unfurlers]]\nunfurler_id = \"u\"\nlabel = \"U\"\npath_hint = \"{long_hint}\"\n"
+            "{base}[[elements]]\nelement_type = \"c\"\nlabel = \"C\"\ndescription = \"Missing schema.\"\n"
         ),
         format!(
-            "{base}[[elements]]\nelement_type = \"c\"\nlabel = \"C\"\n[elements.state_schema]\ntype = \"object\"\nadditionalProperties = true\n[elements.state_schema.properties.x]\ntype = \"string\"\n"
+            "{base}[[importers]]\nimporter_id = \"csv\"\nlabel = \"CSV\"\ndescription = \"CSV.\"\n"
         ),
         format!(
-            "{base}[[elements]]\nelement_type = \"c\"\nlabel = \"C\"\n[elements.default_state]\ncount = \"oops\"\n[elements.state_schema]\ntype = \"object\"\nadditionalProperties = false\n[elements.state_schema.properties.count]\ntype = \"integer\"\n"
+            "{base}[[url_unfurlers]]\nunfurler_id = \"u\"\nlabel = \"U\"\ndescription = \"U.\"\n"
         ),
         format!(
-            "{base}[[elements]]\nelement_type = \"c\"\nlabel = \"C\"\n[elements.state_schema]\ntype = \"object\"\n\"$ref\" = \"#/$defs/x\"\n[elements.state_schema.properties]\n"
+            "{base}[[url_unfurlers]]\nunfurler_id = \"u\"\nlabel = \"U\"\ndescription = \"U.\"\npath_hint = \"{long_hint}\"\n"
+        ),
+        format!("{base}[[actions]]\naction_id = \"a\"\nlabel = \"A\"\n"),
+        format!(
+            "{base}[[exporters]]\nexporter_id = \"e\"\nlabel = \"E\"\nmime_type = \"text/plain\"\n"
+        ),
+        format!("{base}[[canvas_tools]]\ntool_id = \"t\"\nlabel = \"T\"\n"),
+        format!(
+            "{base}[[elements]]\nelement_type = \"c\"\nlabel = \"C\"\ndescription = \"Bad schema.\"\n[elements.state_schema]\ntype = \"object\"\nadditionalProperties = true\n[elements.state_schema.properties.x]\ntype = \"string\"\n"
+        ),
+        format!(
+            "{base}[[elements]]\nelement_type = \"c\"\nlabel = \"C\"\ndescription = \"Bad default.\"\n[elements.default_state]\ncount = \"oops\"\n[elements.state_schema]\ntype = \"object\"\nadditionalProperties = false\n[elements.state_schema.properties.count]\ntype = \"integer\"\n"
+        ),
+        format!(
+            "{base}[[elements]]\nelement_type = \"c\"\nlabel = \"C\"\ndescription = \"Ref schema.\"\n[elements.state_schema]\ntype = \"object\"\n\"$ref\" = \"#/$defs/x\"\n[elements.state_schema.properties]\n"
         ),
         format!(
             "{base}[[mcp_tools]]\ntool_id = \"this_tool_name_is_definitely_far_too_long_for_canonical_budget\"\ndescription = \"Too long\"\n[mcp_tools.input_schema]\ntype = \"object\"\n[mcp_tools.input_schema.properties]\n"
@@ -211,25 +231,6 @@ type = "object"
 [mcp_tools.input_schema.properties]
 "#;
 
-const MCP_AUDIT_LEGACY_TOML: &str = r#"
-id = "com.example.legacy"
-name = "Legacy"
-version = "2.0.0"
-[api_version]
-major = 2
-minor = 0
-patch = 0
-[[elements]]
-element_type = "card"
-label = "Card"
-[[importers]]
-importer_id = "csv"
-label = "CSV"
-[[url_unfurlers]]
-unfurler_id = "link"
-label = "Link"
-"#;
-
 const MCP_AUDIT_SURFACES_TOML: &str = r#"
 id = "com.example.surf"
 name = "Surf"
@@ -246,16 +247,14 @@ description = "Main floating panel."
 "#;
 
 #[test]
-fn mcp_readiness_audit_reports_ready_legacy_and_surfaces_only() {
+fn mcp_readiness_audit_reports_mcp_tools_and_surfaces_only() {
     use crate::site::{append_mcp_readiness_section, summarize_manifest};
 
     let full: PluginManifest = toml::from_str(MCP_AUDIT_FULL_TOML).expect("parse full");
-    let legacy: PluginManifest = toml::from_str(MCP_AUDIT_LEGACY_TOML).expect("parse legacy");
     let surf: PluginManifest = toml::from_str(MCP_AUDIT_SURFACES_TOML).expect("parse surf");
 
     let rows = vec![
         summarize_manifest(&full.id, &full.version, &full),
-        summarize_manifest(&legacy.id, &legacy.version, &legacy),
         summarize_manifest(&surf.id, &surf.version, &surf),
     ];
     assert_eq!(rows[0].surface_descriptions, (3, 3));
@@ -264,24 +263,15 @@ fn mcp_readiness_audit_reports_ready_legacy_and_surfaces_only() {
     assert_eq!(rows[0].mcp_tool_ids, vec!["run".to_owned()]);
     assert!(rows[0].has_top_description);
 
-    assert_eq!(rows[1].surface_descriptions, (0, 3));
-    assert_eq!(rows[1].element_state_schemas, (0, 1));
-    assert_eq!(rows[1].hint_coverage, (0, 2));
-    assert!(rows[1].mcp_tool_ids.is_empty());
-    assert!(!rows[1].has_top_description);
-
-    assert_eq!(rows[2].surface_descriptions, (1, 1));
-    assert_eq!(rows[2].element_state_schemas, (0, 0));
-    assert_eq!(rows[2].hint_coverage, (0, 0));
+    assert_eq!(rows[1].surface_descriptions, (1, 1));
+    assert_eq!(rows[1].element_state_schemas, (0, 0));
+    assert_eq!(rows[1].hint_coverage, (0, 0));
 
     let mut md = String::new();
     append_mcp_readiness_section(&mut md, &rows);
     assert!(md.contains("### AI / MCP Readiness"));
     assert!(md.contains(
         "| `com.example.full` | `2.1.0` | 3/3 | 1/1 | 2/2 | 1 (`run`) | Ready (MCP tools) |"
-    ));
-    assert!(md.contains(
-        "Needs attention: missing top-level description, missing surface description(s), missing element state_schema, missing importer/unfurler hint(s)"
     ));
     assert!(md.contains("| `com.example.surf` | `2.1.0` | 1/1 | — | — | 0 | Ready (surfaces) |"));
 }

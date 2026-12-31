@@ -11,6 +11,7 @@ use super::capability::{PluginCapability, SecretSlotBinding};
 use super::registry::PluginManifest;
 
 const MAX_PLUGIN_TYPE_BYTES: usize = 64;
+const MAX_DECL_DESCRIPTION_BYTES: usize = 512;
 const MAX_STORAGE_KV_QUOTA_BYTES: u64 = 128 * 1024 * 1024;
 const MAX_CLOUD_FILES_QUOTA_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_BLOB_STORAGE_QUOTA_BYTES: u64 = 64 * 1024 * 1024;
@@ -26,6 +27,15 @@ pub(crate) fn validate_manifest(m: &PluginManifest) -> Result<(), String> {
     validate_identifier(&m.id, MAX_PLUGIN_ID_BYTES)?;
     if m.name.trim().is_empty() {
         return Err("plugin name must not be empty".to_owned());
+    }
+    if m.description.trim().is_empty() {
+        return Err("plugin description must not be empty".to_owned());
+    }
+    if m.description.len() > MAX_DECL_DESCRIPTION_BYTES {
+        return Err(format!(
+            "plugin description length {} exceeds {MAX_DECL_DESCRIPTION_BYTES} bytes",
+            m.description.len()
+        ));
     }
     if m.version.trim().is_empty() || !is_valid_semver(&m.version) {
         return Err(format!("invalid plugin version '{}'", m.version));
