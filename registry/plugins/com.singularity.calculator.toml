@@ -6,7 +6,7 @@ license = "MIT"
 trust_tier = "official"
 featured = true
 categories = ["productivity", "hud_panels", "canvas_elements"]
-tags = ["calculator", "math", "scientific", "hud", "canvas"]
+tags = ["calculator", "math", "scientific", "hud", "canvas", "mcp"]
 icon = "registry/icons/com.singularity.calculator.svg"
 repository = "https://github.com/hijacked-studio/Singularity-Plugins"
 homepage = "https://hijacked-studio.github.io/Singularity-Plugins/"
@@ -21,6 +21,16 @@ published_at_unix = 1798371667
 changelog = "Initial singularity:plugin@2.0.0 release with Standard/Scientific HUD keypad, live expression preview, history tape, memory registers, clipboard support, theme-synced colors, and interactive canvas cards."
 source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
 source_commit = "568ad7ef8a6848454e4931340d0eded0de3bfa49"
+source_subdir = "plugins/calculator"
+build_kind = "rust_wasm"
+platforms = ["desktop", "web", "android"]
+
+[[releases]]
+version = "2.1.0"
+published_at_unix = 1798734064
+changelog = "Added self-describing surface metadata, strict Calculator element state_schema, and dynamic MCP tools (evaluate, get_state)."
+source_repo = "https://github.com/hijacked-studio/Singularity-Plugins"
+source_commit = "8c4c5033849c53e7d84941fa8247d0f3faf44e92"
 source_subdir = "plugins/calculator"
 build_kind = "rust_wasm"
 platforms = ["desktop", "web", "android"]
